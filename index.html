@@ -188,6 +188,9 @@ textarea.inp{resize:vertical;min-height:70px}
 [contenteditable=true]{outline:1.5px dashed #9fd9c6;outline-offset:3px;border-radius:6px}
 .ughead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 4px}.ughead h3{margin:0}
 .cnum{width:26px;height:26px;border-radius:8px;background:#eef1f4;display:grid;place-items:center;font-weight:900;font-size:13px;flex:none}
+.aib{display:flex;align-items:center;gap:8px;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:700;background:#f4f7fa;color:#4b5b6b;margin-bottom:12px}.aib.on{background:#efecfe;color:#4a3bb5}
+.ab-grid{grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr))}.ab h2{margin-bottom:10px}.ab p{margin:0 0 8px;font-size:15.5px}.abl{margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px}
+.aistat{background:#f4f7fa;border-radius:10px;padding:8px 12px}.aistat.on{background:#e6f7f1}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 @media(max-width:1100px){.g-dash,.g-crear,.g-plan{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:901px){.app{background:linear-gradient(90deg,var(--navy) 250px,var(--bg) 250px)}}
@@ -434,7 +437,7 @@ const hlp=k=>`<button type="button" class="hlp" data-help="${k}" aria-label="Wha
 function showTip(b){const t=$('#tip'),k=b.dataset.help;t.innerHTML=`<b>${GL[k][0]}</b>${GL[k][1]}`;t.style.display='block';const r=b.getBoundingClientRect(),w=t.offsetWidth;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+scrollX-w/2+11))+'px';t.style.top=(r.bottom+scrollY+8)+'px';t._b=b}
 function hideTip(){const t=$('#tip');if(t)t.style.display='none'}
 // ---------- routing
-const ROUTES=['inicio','cursos','planificar','clases','crear','materiales','avance'];
+const ROUTES=['inicio','cursos','planificar','clases','crear','materiales','avance','about'];
 const ALIAS={plan:'planificar',unidades:'planificar',curriculo:'avance',reportes:'avance'};
 let route='inicio',sel={unit:null,filter:'todas',mfilter:'todas',mcourse:'todos'},draft=null,mt=null;
 function go(r){location.hash=r}
@@ -448,6 +451,7 @@ function renderSide(){
   ${n('planificar','','Plan the year',1,route==='planificar')}${n('clases','','My lessons',2,route==='clases'||route==='crear')}${n('materiales','','Materials',3,route==='materiales')}
   <div class="navlbl">Tracking</div>
   ${n('avance','chart','My progress',0,route==='avance')}
+  ${n('about','target','About & Responsible AI',0,route==='about')}
   <button class="reset" id="reset">Reset demo data</button>
   <button class="logout" id="logout">Log out</button>
   <div class="sidefoot"><span class="flag"></span><span>Aligned with Chile’s National Curriculum · MINEDUC</span></div>`;
@@ -571,7 +575,7 @@ function prevHTML(){
   const p=draft&&draft.plan;
   const head=`<div class="card-h"><h2>${ic('doc',24,'var(--teal)')} Lesson preview</h2></div>`;
   if(!p)return head+`<div class="prev-empty"><div>${robot(130)}<p style="font-size:17px;font-weight:800;color:var(--ink);margin:8px 0 4px">Your lesson will appear here</p><p style="margin:0 0 16px">Choose the unit, the LO and the teaching method, then click generate.</p><button class="btn pri" data-gen>${ic('spark',20)} Generate lesson with AI</button><div style="margin-top:12px"><button class="btn ghost" data-manual="${draft.unit}">${ic('pen',18)} I’d rather write it myself (no AI)</button></div></div></div>`;
-  return head+planHTML(p)+adaptCompare()+`<div class="mfoot"><button class="btn ghost" data-gen>${ic('spark',18)} Regenerate</button><button class="btn ghost" data-edit>${ic('pen',18)} Edit</button><button class="btn pri" data-savecls>${ic('check',18)} Save for ${grpAsg().map(cshort).join(' and ')}</button></div>`;
+  return head+aiBadge(!!p.ai)+planHTML(p)+adaptCompare()+`<div class="mfoot"><button class="btn ghost" data-gen>${ic('spark',18)} Regenerate</button><button class="btn ghost" data-edit>${ic('pen',18)} Edit</button><button class="btn pri" data-savecls>${ic('check',18)} Save for ${grpAsg().map(cshort).join(' and ')}</button></div>`;
 }
 function planHTML(p,editable){
   const ph=(cls,ico,name,t,items,k)=>`<div class="phase"><div class="ph ${cls}">${ico} ${name}<small>(${t} min)</small></div><ul${editable?` contenteditable="true" data-k="${k}"`:''}>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
@@ -583,16 +587,6 @@ function planHTML(p,editable){
 }
 function readPlan(root,p){root.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.tagName!=='UL'){p[k]=el.textContent.trim();return}
   const items=[...el.querySelectorAll('li')].map(l=>l.textContent.trim()).filter(Boolean);p[k]=items.length?items:el.textContent.split('\n').map(x=>x.trim()).filter(Boolean)})}
-function generate(){
-  const ob=$('#cob');if(ob)draft.obj=ob.value.trim();
-  const box=$('#prev');const steps=['Reading the LO and its indicators','Checking curriculum and teaching sources','Applying the chosen teaching method','Preparing adaptations for each class'];
-  box.innerHTML=`<div class="loading"><div class="spin"></div><b style="font-size:18px">Generating your lesson…</b><div class="steps">${steps.map(s=>`<div>${s}</div>`).join('')}</div></div>`;
-  const els=box.querySelectorAll('.steps div');let k=0;
-  const t=setInterval(()=>{if(els[k])els[k].classList.add('on');k++;if(k>steps.length){clearInterval(t);
-    const o=cat().oas[draft.oa];const used=classes().filter(c=>c.plan.oa===draft.oa).length;
-    draft.plan=gen(cat(),draft.unit,draft.oa,draft.method,draft.mins,null,(draft.name||'').trim()||o.titles[used%o.titles.length],draft.obj);
-    if($('#prev'))$('#prev').innerHTML=prevHTML()}},480);
-}
 function vMateriales(){
   const f=sel.mfilter,L=grpAsg(),mc=L.find(a=>a.id===sel.mcourse);
   const ms=S.mats.filter(m=>L.some(a=>a.id===m.asg)&&(f==='todas'||m.type===f)&&(!mc||m.asg===mc.id)).slice().reverse();
@@ -600,7 +594,7 @@ function vMateriales(){
   `<section class="card"><div class="card-h"><div class="filters">${[['todas','All'],...Object.entries(MTYPES).map(([k,v])=>[k,v.n])].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-mfilter="${k}">${l}</button>`).join('')}</div>
   ${L.length>1?`<div class="filters"><button class="fbtn${!mc?' on':''}" data-mcourse="todos">All classes</button>${L.map(a=>`<button class="fbtn${mc===a?' on':''}" data-mcourse="${a.id}">${esc(cshort(a))}</button>`).join('')}</div>`:''}</div>
   <p class="cm" style="margin:0 0 14px">To create materials, go to My lessons and click “Materials”. ${hlp('mat')}</p>
-  ${ms.length?`<div class="grid mats">${ms.map(m=>{const t=MTYPES[m.type],c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);return `<div class="mat"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="mtype" style="background:${t.c};color:${t.k}">${t.n}</span><span class="mtype" style="background:#eef1f4;color:#33475b">${esc(cshort(a))}</span></span><span class="mt">${esc(m.title)}</span><span class="cm">${c?c.plan.oa+' · '+fdate(c.date):''}</span><span style="display:flex;gap:6px;margin-top:auto"><button class="btn sm ghost" data-openmat="${m.id}">Open</button><button class="btn sm ghost" data-pdf="${m.id}">${ic('doc',16)} PDF</button><button class="btn sm ghost" data-delmat="${m.id}" style="color:#c0392b" aria-label="Delete ${esc(m.title)} for ${esc(cshort(a))}">Delete</button></span></div>`}).join('')}</div>`:'<div class="prev-empty" style="min-height:180px">No materials match this filter yet.<br>Go to <a href="#clases">My lessons</a> and click “Materials” on any lesson.</div>'}</section>`;
+  ${ms.length?`<div class="grid mats">${ms.map(m=>{const t=MTYPES[m.type],c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);return `<div class="mat"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="mtype" style="background:${t.c};color:${t.k}">${t.n}</span><span class="mtype" style="background:#eef1f4;color:#33475b">${esc(cshort(a))}</span>${m.ai?'<span class="mtype" style="background:#e6f7f1;color:#0b7a5f">AI</span>':''}</span><span class="mt">${esc(m.title)}</span><span class="cm">${c?c.plan.oa+' · '+fdate(c.date):''}</span><span style="display:flex;gap:6px;margin-top:auto"><button class="btn sm ghost" data-openmat="${m.id}">Open</button><button class="btn sm ghost" data-pdf="${m.id}">${ic('doc',16)} PDF</button><button class="btn sm ghost" data-delmat="${m.id}" style="color:#c0392b" aria-label="Delete ${esc(m.title)} for ${esc(cshort(a))}">Delete</button></span></div>`}).join('')}</div>`:'<div class="prev-empty" style="min-height:180px">No materials match this filter yet.<br>Go to <a href="#clases">My lessons</a> and click “Materials” on any lesson.</div>'}</section>`;
 }
 function matHTML(type,c,a){
   const o=cat().oas[c.plan.oa],p=c.plan,pf=profOf(a);
@@ -666,6 +660,83 @@ async function downloadPDF(paper,m){
   const url=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=url;ln.download=filename;document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('PDF downloaded: '+filename);
 }
 function paperFor(m){const v=document.createElement('div');v.innerHTML=m.html||matHTML(m.type,classes().find(c=>c.id===m.cls),asgById(m.asg));return v}
+// ---------- real AI through the Vercel function /api/generate (falls back to templates)
+const AI={url:'/api/generate',ok:null,model:''};
+async function aiCheck(){if(location.protocol==='file:'||!/^https?:/.test(location.protocol)){AI.ok=false;return AI.ok}
+  try{const r=await fetch(AI.url,{cache:'no-store'});const j=await r.json();AI.ok=!!j.configured;AI.model=j.model||''}catch(e){AI.ok=false}return AI.ok}
+async function aiCall(body,ms=45000){if(AI.ok===null)await aiCheck();if(!AI.ok)throw new Error('off');
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);
+  try{const r=await fetch(AI.url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lang:'en',...body}),signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){if(j.error==='not_configured')AI.ok=false;throw new Error(j.error||'fail')}return j.result}
+  finally{clearTimeout(tm)}}
+const strs=(a,n=6)=>Array.isArray(a)?a.map(x=>String(x==null?'':x).trim()).filter(Boolean).slice(0,n):[];
+function aiBadge(on,what){return on?`<div class="aib on">${ic('spark',16)} Generated with AI (Claude)${what?' · '+what:''}. Review and edit before using it.</div>`
+  :`<div class="aib">${ic('doc',16)} Template draft${AI.ok===false?' · AI not connected in this version':' · AI unavailable right now'}. Review and edit before using it.</div>`}
+function mergeLesson(base,r,d){if(!r||typeof r!=='object')return null;const p=JSON.parse(JSON.stringify(base));
+  if(!(d.name||'').trim()&&r.title)p.title=String(r.title).slice(0,120);
+  if(r.sub)p.sub=String(r.sub).slice(0,220);
+  if(!d.obj&&r.obj)p.obj=String(r.obj).slice(0,300);
+  for(const k of ['inicio','desarrollo','cierre','rec','eval']){const v=strs(r[k],k==='desarrollo'?6:5);if(v.length)p[k]=v}
+  p.ai=true;return p}
+function matFromAI(type,r,c,a){if(!r||typeof r!=='object')return null;const p=c.plan,E=x=>esc(String(x==null?'':x));
+  const head=`<h3>${MTYPES[type].n}: ${E(r.title||p.title)}</h3><div class="cm">${SN[subjK()]} · ${esc(cname(a))} · ${p.oa}</div><p style="margin:10px 0"><b>Name:</b> ______________________ <b>Date:</b> ________</p>`;
+  const lines=n=>'<div class="line"></div>'.repeat(n);
+  if(type==='guia'){const acts=(Array.isArray(r.activities)?r.activities:[]).slice(0,3);if(!acts.length)return null;
+    return head+(r.objective?`<h4>Objective</h4><p>${E(r.objective)}</p>`:'')+acts.map((x,i)=>`<h4>${E(x.title||'Activity '+(i+1))}</h4>${x.instructions?`<p>${E(x.instructions)}</p>`:''}${strs(x.questions,4).map((q,j)=>`<p><b>${j+1}.</b> ${E(q)}</p>${lines(2)}`).join('')||lines(2)}`).join('')+(r.challenge?`<h4>Extra challenge</h4><p>${E(r.challenge)}</p>${lines(1)}`:'')}
+  if(type==='ticket'){const q=strs(r.questions,3);if(!q.length)return null;
+    return head+q.map((x,i)=>`<p><b>${i+1}.</b> ${E(x)}</p>${lines(2)}`).join('')+`<h4>How did I do today?</h4><p>☐ I understood it &nbsp; ☐ I have some questions &nbsp; ☐ I need help</p>`}
+  if(type==='ppt'){const sl=(Array.isArray(r.slides)?r.slides:[]).slice(0,8);if(!sl.length)return null;
+    return `<h3>Presentation: ${E(r.title||p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${sl.length} slides · ${p.oa}</div>`+sl.map((s,i)=>`<div class="slide"><small>Slide ${i+1} · ${E(s.label||'')}</small><div style="font-weight:800">${E(s.text||'')}</div></div>`).join('')}
+  const rows=(Array.isArray(r.rows)?r.rows:[]).slice(0,6);if(!rows.length)return null;
+  return `<h3>Rubric: ${E(r.title||p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa}</div><div class="scroll"><table><thead><tr><th>Indicator</th><th>Achieved (3)</th><th>Developing (2)</th><th>Not yet achieved (1)</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${E(x.indicator)}</b></td><td>${E(x.l3)}</td><td>${E(x.l2)}</td><td>${E(x.l1)}</td></tr>`).join('')}</tbody></table></div>`}
+function generate(){
+  const ob=$('#cob');if(ob)draft.obj=ob.value.trim();
+  const box=$('#prev');const steps=['Reading the LO and its indicators','Applying the chosen teaching method','Writing the lesson with AI','Preparing adaptations for each class'];
+  box.innerHTML=`<div class="loading"><div class="spin"></div><b style="font-size:18px">Generating your lesson…</b><div class="steps">${steps.map(s=>`<div>${s}</div>`).join('')}</div></div>`;
+  const els=box.querySelectorAll('.steps div'),d=draft,o=cat().oas[d.oa],u=unitOf(d.unit),used=classes().filter(c=>c.plan.oa===d.oa).length;
+  const base=gen(cat(),d.unit,d.oa,d.method,d.mins,null,(d.name||'').trim()||o.titles[used%o.titles.length],d.obj);
+  let k=0,res,done=false;
+  aiCall({kind:'lesson',grade:'Grade '+nivel(),subject:SN[subjK()],unit:u.name,oaCode:d.oa,oaText:o.t,indicators:o.ind,method:d.method,mins:d.mins,title:(d.name||'').trim(),objective:d.obj,previous:classes().filter(c=>c.unit===u.id).map(c=>c.plan.title)})
+    .then(r=>{res=mergeLesson(base,r,d)}).catch(()=>{res=null}).finally(()=>{done=true});
+  const t=setInterval(()=>{if(els[k])els[k].classList.add('on');k=Math.min(k+1,steps.length);
+    if(k>=steps.length&&done){clearInterval(t);if(draft!==d)return;d.plan=res||base;if(!res&&AI.ok)toast('AI unavailable right now. A template was used instead.');if($('#prev'))$('#prev').innerHTML=prevHTML()}},480);
+}
+function matGen(type,cid,aids){
+  openModal(`<div class="loading" style="min-height:240px"><div class="spin"></div><b>Generating ${MTYPES[type].n.toLowerCase()} for ${aids.map(x=>esc(cshort(asgById(x)))).join(' and ')}…</b><span class="cm">Adapting to each class profile</span></div>`);
+  const c=classes().find(c=>c.id===cid),o=cat().oas[c.plan.oa];
+  const jobs=aids.map(x=>{const a=asgById(x);return aiCall({kind:'material',type,grade:'Grade '+nivel(),subject:SN[subjK()],className:cname(a),oaCode:c.plan.oa,oaText:o.t,indicators:o.ind,lessonTitle:c.plan.title,lessonObjective:c.plan.obj,lessonActivities:c.plan.desarrollo,profile:profOf(a)})
+    .then(r=>matFromAI(type,r,c,a)).catch(()=>null)});
+  Promise.all([Promise.all(jobs),new Promise(r=>setTimeout(r,1200))]).then(([htmls])=>{
+    const nAI=htmls.filter(Boolean).length;mt={type,cid,aids,tab:aids[0],ai:htmls.map(Boolean)};
+    if(nAI&&nAI<aids.length)toast('Some versions used a template because the AI did not respond.');else if(!nAI&&AI.ok)toast('AI unavailable right now. Templates were used instead.');
+    openModal(`<h2>${MTYPES[type].n}</h2><p class="cm" style="margin:0 0 10px">One version per class. Review and adjust before using it.</p>${aiBadge(nAI>0,nAI?'adapted to each class profile':'')}${aids.length>1?`<div class="filters" style="margin:10px 0">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
+    ${aids.map((x,i)=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${htmls[i]||matHTML(type,c,asgById(x))}</div>`).join('')}
+    <div class="mfoot"><button class="btn ghost" data-copy>${ic('copy',18)} Copy text</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`)});
+}
+function vAbout(){
+  const st=AI.ok===null?'Checking…':AI.ok?`Connected · Claude (${esc(AI.model||'Anthropic API')})`:'Not connected · template mode';
+  const card=(t,b)=>`<section class="card ab"><h2>${t}</h2>${b}</section>`;
+  return topbar('About & Responsible AI','How AulaFlow works, the research behind it and how it uses AI.')+
+  `<div class="grid ab-grid">
+  ${card('The problem',`<p>Teachers in Chile report heavy workloads: full-time teachers declared 44.3 working hours per week, compared with 40.8 on average across the OECD (OECD, <i>Education at a Glance 2026</i>). TALIS 2024 also points to high stress and administrative load. Generating a single lesson with a general chatbot does not solve the whole planning cycle: annual plan, units, lessons, materials and coverage.</p>`)}
+  ${card('Our approach',`<p><b>Plan once, adapt for each class.</b> Teachers plan once per grade and subject. A reusable <b>class profile</b> (learning levels, autonomy, barriers, local context and resources) is used to adapt the materials of every lesson to each class, and each class tracks its own curriculum coverage.</p>`)}
+  ${card('Research foundations',`<ul class="abl">
+    <li><b>Pedagogical content knowledge</b> (Shulman, 1986, 1987): good teaching combines subject knowledge with knowledge of the learners and context. The class profile captures that knowledge, and the teacher stays the decision-maker.</li>
+    <li><b>Zone of proximal development and scaffolding</b> (Vygotsky, 1978; Wood, Bruner &amp; Ross, 1976): support should match what learners can do with help. The autonomy level in the profile sets how much step-by-step guidance the materials include.</li>
+    <li><b>Universal Design for Learning</b> (CAST): multiple means of engagement, representation and expression. Materials offer leveled questions and varied formats.</li>
+    <li><b>Culturally relevant pedagogy</b> (Ladson-Billings, 1995): connecting learning with students’ lives and communities. Local context and interests shape examples.</li>
+    <li><b>Curriculum alignment</b>: every lesson is anchored to a Learning Objective and its indicators, following Chile’s national curriculum and its emphasis on diversified teaching (Decreto 83/2015).</li></ul>`)}
+  ${card('How AI is used',`<p class="aistat ${AI.ok?'on':''}"><b>AI status:</b> ${st}</p><ol class="abl">
+    <li>The teacher chooses the unit, LO and teaching method, or writes the lesson without AI.</li>
+    <li>AulaFlow sends the LO, its indicators and the method to a secure server function, which asks Claude (Anthropic) for a lesson in a fixed structure.</li>
+    <li>For materials, the class profile is added so each version is adapted to that class.</li>
+    <li>The teacher <b>reviews and edits</b> everything before saving or printing. AI output is always labeled.</li></ol>`)}
+  ${card('Data and privacy',`<div class="two"><div class="pbox"><b>Sent to the AI</b><ul class="plist"><li>Learning Objective and indicators</li><li>Lesson plan text</li><li>General class descriptors from the profile (e.g. “mixed learning levels”, “rural coastal area”)</li></ul></div><div class="pbox"><b>Never collected or sent</b><ul class="plist"><li>Student names or identifiable data</li><li>Grades or individual records</li><li>Passwords (the login is a prototype)</li></ul></div></div><p class="cm" style="margin-top:10px">Plans and materials are stored only in the teacher’s own browser. The AI key is kept on the server and never reaches the page.</p>`)}
+  ${card('Safeguards',`<ul class="abl"><li><b>Human in the loop:</b> nothing is used without the teacher’s review; everything is editable.</li><li><b>Grounded prompts:</b> prompts are built on the server around the LO, so the app cannot be used as an open chatbot.</li><li><b>Structured output:</b> the AI must answer in a fixed format that fits the lesson template.</li><li><b>Limits:</b> usage limits per visitor and a spending limit on the API account.</li><li><b>Fallback:</b> if the AI is unavailable, AulaFlow uses transparent templates and says so.</li></ul>`)}
+  ${card('Limitations',`<ul class="abl"><li>AI can make mistakes or produce culturally inaccurate content. Teachers should verify facts and any cultural or community content.</li><li>The Learning Objectives in this prototype are sample paraphrases, not the official MINEDUC text.</li><li>The prototype has not yet been evaluated for learning outcomes or time saved.</li><li>There is no real authentication; data lives in each browser.</li></ul>`)}
+  ${card('Next steps',`<ul class="abl"><li>Connect the official curriculum documents as verified sources for the AI (retrieval-augmented generation).</li><li>Pilot with teachers and measure planning time and perceived usefulness.</li><li>Review privacy and data protection before storing data on a server.</li></ul>`)}
+  </div>`;
+}
 // ---------- modals
 function openModal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('open');const f=$('#mbox').querySelector('input,select,button');f&&f.focus()}
 function closeModal(){$('#modal').classList.remove('open')}
@@ -681,13 +752,6 @@ function matPicker(cid,aid){const c=classes().find(c=>c.id===cid),L=grpAsg();
   <label class="f">Type of material</label><div class="typegrid" style="margin-top:0">${Object.entries(MTYPES).map(([k,t])=>`<button class="tbtn" data-mtype="${k}" data-cls="${cid}"><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div><div class="mfoot"><button class="btn ghost" data-close>Cancel</button></div>`)}
 function matStart(type,cid,aids){const miss=aids.map(asgById).find(a=>!profOf(a).done);
   if(miss){openWizard(()=>matStart(type,cid,aids),true,miss.course);return}matGen(type,cid,aids)}
-function matGen(type,cid,aids){
-  openModal(`<div class="loading" style="min-height:240px"><div class="spin"></div><b>Generating ${MTYPES[type].n.toLowerCase()} for ${aids.map(x=>esc(cshort(asgById(x)))).join(' and ')}…</b><span class="cm">Adapting to each class profile</span></div>`);
-  setTimeout(()=>{const c=classes().find(c=>c.id===cid);mt={type,cid,aids,tab:aids[0]};
-    openModal(`<h2>${MTYPES[type].n}</h2><p class="cm" style="margin:0 0 12px">One version per class. Review and adjust before using it.</p>${aids.length>1?`<div class="filters" style="margin-bottom:10px">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
-    ${aids.map(x=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${matHTML(type,c,asgById(x))}</div>`).join('')}
-    <div class="mfoot"><button class="btn ghost" data-copy>${ic('copy',18)} Copy text</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`)},1500);
-}
 function openMat(mid){const m=S.mats.find(m=>m.id===mid),c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);
   openModal(`<h2>${MTYPES[m.type].n} · ${esc(cname(a))}</h2><p class="cm" style="margin:0 0 12px">${esc(m.title)}</p><div class="paper" data-paper="${a.id}" contenteditable="true">${m.html||matHTML(m.type,c,a)}</div><div class="mfoot"><button class="btn ghost" data-delmat="${m.id}" style="color:#c0392b;margin-right:auto">Delete materials</button><button class="btn ghost" data-copy>${ic('copy',18)} Copy text</button><button class="btn ghost" data-pdf="${m.id}">${ic('doc',18)} Download PDF</button><button class="btn pri" data-close>Done</button></div>`)}
 function newUnit(uid){
@@ -755,7 +819,7 @@ function render(){
   if(!yearGroups().includes(S.cur))S.cur=yearGroups()[0]||null;
   if(!S.cur)route='cursos';hideTip();
   renderSide();
-  $('#main').innerHTML={inicio:vInicio,cursos:vCursos,planificar:vPlanificar,clases:vClases,crear:vCrear,materiales:vMateriales,avance:vAvance}[route]();
+  $('#main').innerHTML={inicio:vInicio,cursos:vCursos,planificar:vPlanificar,clases:vClases,crear:vCrear,materiales:vMateriales,avance:vAvance,about:vAbout}[route]();
 }
 function rerender(){const y=scrollY;render();scrollTo(0,y)}
 function toggle(cid,aid){const c=classes().find(c=>c.id===cid),a=asgById(aid);c.done=c.done||{};
@@ -782,7 +846,7 @@ document.addEventListener('click',e=>{
   if(d.mtype){const aids=[...document.querySelectorAll('#mcur input:checked')].map(x=>x.value);if(!aids.length){toast('Choose at least one class');return}matStart(d.mtype,d.cls,aids);return}
   if(d.mtab){mt.tab=d.mtab;document.querySelectorAll('[data-paper]').forEach(p=>p.hidden=p.dataset.paper!==mt.tab);document.querySelectorAll('[data-mtab]').forEach(b=>b.classList.toggle('on',b.dataset.mtab===mt.tab));return}
   if(d.savemat!==undefined){const c=classes().find(c=>c.id===mt.cid);
-    mt.aids.forEach(x=>{const html=document.querySelector(`[data-paper="${x}"]`).innerHTML;S.mats=S.mats.filter(m=>!(m.cls===c.id&&m.asg===x&&m.type===mt.type));S.mats.push({id:id(),asg:x,cls:c.id,type:mt.type,title:MTYPES[mt.type].n+': '+c.plan.title,html})});
+    mt.aids.forEach(x=>{const html=document.querySelector(`[data-paper="${x}"]`).innerHTML;S.mats=S.mats.filter(m=>!(m.cls===c.id&&m.asg===x&&m.type===mt.type));S.mats.push({id:id(),asg:x,cls:c.id,type:mt.type,title:MTYPES[mt.type].n+': '+c.plan.title,html,ai:!!(mt.ai&&mt.ai[mt.aids.indexOf(x)])})});
     const n=mt.aids.length;save();closeModal();rerender();toast(n>1?`${n} versions saved to Materials`:'Materials saved');return}
   if(d.openmat){openMat(d.openmat);return}
   if(d.pdf){const m=S.mats.find(x=>x.id===d.pdf);const live=document.querySelector('#mbox [data-paper]');downloadPDF($('#modal').classList.contains('open')&&live?live:paperFor(m),m);return}
@@ -878,7 +942,7 @@ $('#lgForm').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation(
   const b=$('#lgSubmit');b.disabled=true;b.textContent=signup?'Creating account…':'Logging in…';
   setTimeout(()=>{b.disabled=false;setMode(signup);$('#lgPass').value='';enterApp(signup?nm:nameFromEmail(em))},700)});
 document.addEventListener('click',e=>{if(e.target.closest('#logout')){setAuth(false);setUser('');showLogin()}});
-load();render();if(!authed())showLogin();
+load();render();aiCheck().then(()=>{if(route==='about'||route==='crear')rerender()});if(!authed())showLogin();
 }
 </script>
 </body>

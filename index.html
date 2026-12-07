@@ -447,8 +447,8 @@ function renderSide(){
   $('#side').innerHTML=`<div class="logo">${ic('book',40,'#3fe0b8')}<div><b>Aula<span>Flow</span></b><small>Teacher planning</small></div></div>
   ${n('inicio','home','Home',0,route==='inicio')}
   <div class="navlbl">Your workflow</div>
-  <a class="nav${route==='cursos'?' on':''}" href="#cursos"><span class="nico"><span class="num">0</span>${pendAny?'<span class="ndot" aria-label="profile to complete"></span>':''}</span><span>My classes${pendAny?'<small class="nsub">Profile to complete</small>':''}</span></a>
-  ${n('planificar','','Plan the year',1,route==='planificar')}${n('clases','','My lessons',2,route==='clases'||route==='crear')}${n('materiales','','Materials',3,route==='materiales')}
+  <a class="nav${route==='cursos'?' on':''}" href="#cursos"><span class="nico"><span class="num">1</span>${pendAny?'<span class="ndot" aria-label="profile to complete"></span>':''}</span><span>My classes${pendAny?'<small class="nsub">Profile to complete</small>':''}</span></a>
+  ${n('planificar','','Plan the year',2,route==='planificar')}${n('clases','','My lessons',3,route==='clases'||route==='crear')}${n('materiales','','Materials',4,route==='materiales')}
   <div class="navlbl">Tracking</div>
   ${n('avance','chart','My progress',0,route==='avance')}
   ${n('about','target','About & Responsible AI',0,route==='about')}
@@ -498,13 +498,13 @@ function nextStep(){
 function vInicio(){
   const n=nextStep();
   return topbar(`Hi, ${esc(userName())}!`,`${esc(gLabel())} · ${grpAsg().map(a=>esc(cshort(a))).join(' and ')} · Here is your next step.`)+
-  `<section class="hero"><div class="grow"><div class="stepper">${STEPS.map((s,i)=>`<div class="stp${i<n.step?' done':i===n.step?' cur':''}"><i>${i<n.step?'✓':i}</i><span>${s}</span></div>`).join('')}</div>
+  `<section class="hero"><div class="grow"><div class="stepper">${STEPS.map((s,i)=>`<div class="stp${i<n.step?' done':i===n.step?' cur':''}"><i>${i<n.step?'✓':i+1}</i><span>${s}</span></div>`).join('')}</div>
   <div class="eyebrow">Your next step</div><h2>${n.title}</h2><p>${n.desc}</p>${n.card||''}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${n.btn}</div></div>${robot(170)}</section>
   <div class="grid g-dash"><section class="card"><div class="card-h"><h2>${ic('cal',26,'var(--teal)')} Your year ${S.year}</h2><a class="btn sm ghost" href="#planificar">Go to planning</a></div>${gantt()}</section>
   <section class="card"><div class="card-h"><h2>${ic('chart',26,'var(--teal)')} Progress by class ${hlp('cob')}</h2><a class="btn sm ghost" href="#avance">View my progress</a></div>${courseBars()||'<p class="cm">No classes.</p>'}</section></div>`;
 }
 function vCursos(){
-  return topbar(`My classes ${S.year}`,'Step 0 · Tell AulaFlow what each class is like. Materials will adapt to its profile.')+(yearCourses().length?'':`<section class="pfbox" style="margin-bottom:18px">${ic('cap',22,'#a8650c')}<div><b>You don’t have any classes in ${S.year}</b><div class="cm">Add the classes you will teach this school year. Your classes from other years stay saved, and you can see them by changing the year above.</div></div></section>`)+
+  return topbar(`My classes ${S.year}`,'Step 1 · Tell AulaFlow what each class is like. Materials will adapt to its profile.')+(yearCourses().length?'':`<section class="pfbox" style="margin-bottom:18px">${ic('cap',22,'#a8650c')}<div><b>You don’t have any classes in ${S.year}</b><div class="cm">Add the classes you will teach this school year. Your classes from other years stay saved, and you can see them by changing the year above.</div></div></section>`)+
   `<div class="grid ccards">${yearCourses().map(c=>{const p=c.profile,as=S.asg.filter(a=>a.course===c.id);return `<section class="card"><div class="card-h"><h2>${ic('cap',24,'var(--teal)')} ${esc(c.name)}</h2>${p.done?'<span class="tag t-ok">✓ Profile complete</span>':'<span class="tag t-warn">Profile pending</span>'}</div>
   <p class="cm" style="margin:0 0 10px">${p.done?esc(pfSummary(p)):'Complete its profile so AulaFlow can adapt materials to these students.'}</p>
   <h3 class="sub">Subjects</h3>${as.map(a=>`<button class="mini" data-open="${a.id}"><span style="flex:1"><b>${SN[a.subj]}</b> <span class="cm">· ${(S.classes[pk(a)]||[]).filter(x=>isDone(x,a)).length} lessons taught</span></span><span class="cm">Open ›</span></button>`).join('')}
@@ -522,11 +522,11 @@ function newCourse(){
   <div class="mfoot"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">Add class</button></div></form>`)}
 function vPlanificar(){
   const L=grpAsg();
-  if(!units().length)return topbar('Plan the year',`Step 1 · ${esc(gLabel())} · ${S.year}`)+`<section class="card" style="text-align:center;padding:40px 20px">${robot(150)}<h2 style="justify-content:center;margin-top:10px">No plan yet for ${esc(gLabel())} ${S.year}</h2><p class="cm" style="max-width:560px;margin:8px auto 18px">There will be one plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest how to spread the year’s Learning Objectives across units; you can edit them afterwards.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn pri big" data-autoplan>${ic('spark',20)} Suggest a yearly plan with AI</button><button class="btn ghost" data-newunit>${ic('plus',18)} Create unit manually</button></div></section>`;
+  if(!units().length)return topbar('Plan the year',`Step 2 · ${esc(gLabel())} · ${S.year}`)+`<section class="card" style="text-align:center;padding:40px 20px">${robot(150)}<h2 style="justify-content:center;margin-top:10px">No plan yet for ${esc(gLabel())} ${S.year}</h2><p class="cm" style="max-width:560px;margin:8px auto 18px">There will be one plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest how to spread the year’s Learning Objectives across units; you can edit them afterwards.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn pri big" data-autoplan>${ic('spark',20)} Suggest a yearly plan with AI</button><button class="btn ghost" data-newunit>${ic('plus',18)} Create unit manually</button></div></section>`;
   const tot=units().reduce((a,u)=>a+u.est,0);
   const u=unitOf(sel.unit)||units().find(u=>ustats(u).st==='dev')||units()[0];sel.unit=u.id;const i=uidx(u);
   const cs=classes().filter(c=>c.unit===u.id).sort((a,b)=>a.date.localeCompare(b.date));
-  return topbar('Plan the year',`Step 1 · One plan for ${esc(gLabel())} for ${L.map(cshort).join(' and ')}.`)+
+  return topbar('Plan the year',`Step 2 · One plan for ${esc(gLabel())} for ${L.map(cshort).join(' and ')}.`)+
   `<section class="card info-row" style="margin-bottom:18px"><div>${ic('cap',34,'var(--teal)')}<span><b>Classes</b>${L.map(a=>esc(cshort(a))).join(', ')}</span></div><div>${ic('book',34,'var(--teal)')}<span><b>Subject</b>${SN[subjK()]}</span></div><div>${ic('cal',34,'var(--teal)')}<span><b>School year</b>${S.year}</span></div><div>${ic('target',34,'var(--teal)')}<span><b>Estimated total</b>${tot} lessons</span></div></section>
   <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>${ic('layers',26,'var(--teal)')} Units across the year ${hlp('unidad')}</h2></div>${gantt()}</section>
   <div class="grid g-plan"><section class="card"><div class="card-h"><h2>Units</h2><button class="btn sm pri" data-newunit>${ic('plus',18)} New unit</button></div>${urows(u.id)}</section>
@@ -548,7 +548,7 @@ function classRow(c){
 }
 function vClases(){
   const f=sel.filter,list=c=>f==='todas'||(f==='pend'?!doneAll(c):doneAll(c)),L=grpAsg();
-  return topbar('My lessons',`Step 2 · One plan for ${L.map(cshort).join(' and ')}. Mark which class you have taught each lesson in.`)+
+  return topbar('My lessons',`Step 3 · One plan for ${L.map(cshort).join(' and ')}. Mark which class you have taught each lesson in.`)+
   `<section class="card"><div class="card-h"><h2>${ic('list',26,'var(--teal)')} ${classes().length} lessons planned</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-manual="">${ic('plus',18)} Add lesson manually</button><a class="btn pri" href="#crear">${ic('spark',18)} Create lesson with AI</a></div></div>
   <div class="card-h"><div class="filters">${[['todas','All'],['pend','Not yet taught'],['done','Taught in all classes']].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-filter="${k}">${l}</button>`).join('')}</div><span class="cm">Tap the class name once you have taught the lesson in it.</span></div>
   ${units().map((u,i)=>{const all=classes().filter(c=>c.unit===u.id),cs=all.filter(list).sort((a,b)=>a.date.localeCompare(b.date));if(!cs.length&&f!=='todas')return '';return `<div class="ugroup"><div class="ughead"><h3><span class="sw" style="background:${COLORS[i%6]}"></span>U${i+1}: ${esc(u.name)} <span class="cm" style="font-weight:600">· ${all.length} of ${u.est} lessons planned</span></h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-manual="${u.id}">${ic('pen',16)} Manual</button><button class="btn sm out" data-plan="${u.id}">${ic('spark',16)} Add with AI</button></div></div>${cs.length?cs.map(classRow).join(''):'<p class="cm" style="margin:6px 0 14px">No lessons in this unit yet.</p>'}</div>`}).join('')||'<div class="prev-empty" style="min-height:160px">No lessons match this filter.</div>'}</section>`;
@@ -590,7 +590,7 @@ function readPlan(root,p){root.querySelectorAll('[data-k]').forEach(el=>{const k
 function vMateriales(){
   const f=sel.mfilter,L=grpAsg(),mc=L.find(a=>a.id===sel.mcourse);
   const ms=S.mats.filter(m=>L.some(a=>a.id===m.asg)&&(f==='todas'||m.type===f)&&(!mc||m.asg===mc.id)).slice().reverse();
-  return topbar('Materials',`Step 3 · Materials adapted to each class in ${esc(gLabel())}.`)+
+  return topbar('Materials',`Step 4 · Materials adapted to each class in ${esc(gLabel())}.`)+
   `<section class="card"><div class="card-h"><div class="filters">${[['todas','All'],...Object.entries(MTYPES).map(([k,v])=>[k,v.n])].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-mfilter="${k}">${l}</button>`).join('')}</div>
   ${L.length>1?`<div class="filters"><button class="fbtn${!mc?' on':''}" data-mcourse="todos">All classes</button>${L.map(a=>`<button class="fbtn${mc===a?' on':''}" data-mcourse="${a.id}">${esc(cshort(a))}</button>`).join('')}</div>`:''}</div>
   <p class="cm" style="margin:0 0 14px">To create materials, go to My lessons and click “Materials”. ${hlp('mat')}</p>

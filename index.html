@@ -126,6 +126,8 @@ label.f{display:block;font-weight:800;font-size:15px;margin:14px 0 6px}
 .mat{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px;text-align:left}
 .mat .mt{font-weight:900;font-size:16px;line-height:1.25}
 .mtype{font-size:12.5px;font-weight:800;border-radius:6px;padding:2px 8px;align-self:flex-start}
+.edhint{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:14px;font-weight:700;color:var(--teal-ink,#0b7a62)}
+.paper[contenteditable]:focus{outline:2px solid #14a383;outline-offset:2px}
 .paper{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px 26px;font-size:15px;max-height:56vh;overflow:auto}
 .paper h3{margin:0 0 4px;font-size:21px}.paper h4{margin:16px 0 6px;font-size:16px}
 .paper .line{border-bottom:1px solid #cfd8e0;height:26px}
@@ -439,7 +441,7 @@ function hideTip(){const t=$('#tip');if(t)t.style.display='none'}
 // ---------- routing
 const ROUTES=['inicio','cursos','planificar','clases','crear','materiales','avance','about'];
 const ALIAS={plan:'planificar',unidades:'planificar',curriculo:'avance',reportes:'avance'};
-let route='inicio',sel={unit:null,filter:'todas',mfilter:'todas',mcourse:'todos'},draft=null,mt=null;
+let route='inicio',sel={unit:null,filter:'todas',mfilter:'todas',mcourse:'todos'},draft=null,mt=null,mmode='ai';
 function go(r){location.hash=r}
 function renderSide(){
   const pendAny=yearCourses().some(c=>!c.profile.done);
@@ -481,7 +483,7 @@ function donut(a=focus()){
   <div><i style="background:#cfd8e0"></i>Not planned<b>${c.pen} LOs</b><span>${Math.round(c.pen/c.tot*100)}%</span></div></div></div>`;
 }
 function courseBars(){return grpAsg().map((a,i)=>{const c=coverage(a),d=classes().filter(x=>isDone(x,a)).length;return `<div class="hbar"><span><b>${esc(cname(a))}</b> <span class="cm">· ${d} lessons taught</span></span><div class="bar"><i style="width:${c.pct}%;background:${COLORS[(i*2)%6]}"></i></div><em>${c.pct}%</em></div>`}).join('')}
-const STEPS=['Get to know your classes','Plan the year','Create the lesson','Prepare materials','Teach and check off'];
+const STEPS=['Get to know your classes','Plan the year','Create the lesson','Prepare materials'];
 function nextStep(){
   const L=grpAsg(),np=L.find(a=>!profOf(a).done);
   if(np)return {step:0,title:`Complete the profile for ${esc(cname(np))}`,desc:'Tell AulaFlow what these students are like: learning levels, autonomy, context and resources. That profile is used to adapt the materials for every lesson. You only do this once per class.',btn:`<button class="btn pri big" data-profile="${np.course}">${ic('user',20)} Complete profile (4 steps)</button>`};
@@ -522,7 +524,7 @@ function newCourse(){
   <div class="mfoot"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">Add class</button></div></form>`)}
 function vPlanificar(){
   const L=grpAsg();
-  if(!units().length)return topbar('Plan the year',`Step 2 · ${esc(gLabel())} · ${S.year}`)+`<section class="card" style="text-align:center;padding:40px 20px">${robot(150)}<h2 style="justify-content:center;margin-top:10px">No plan yet for ${esc(gLabel())} ${S.year}</h2><p class="cm" style="max-width:560px;margin:8px auto 18px">There will be one plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest how to spread the year’s Learning Objectives across units; you can edit them afterwards.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn pri big" data-autoplan>${ic('spark',20)} Suggest a yearly plan with AI</button><button class="btn ghost" data-newunit>${ic('plus',18)} Create unit manually</button></div></section>`;
+  if(!units().length)return topbar('Plan the year',`Step 2 · ${esc(gLabel())} · ${S.year}`)+`<section class="card" style="text-align:center;padding:40px 20px">${robot(150)}<h2 style="justify-content:center;margin-top:10px">No plan yet for ${esc(gLabel())} ${S.year}</h2><p class="cm" style="max-width:560px;margin:8px auto 18px">There will be one plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest a plan based on the Chilean curriculum, spreading the year’s Learning Objectives across units; you can edit them afterwards.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn pri big" data-autoplan>${ic('cal',20)} Suggest a yearly plan</button><button class="btn ghost" data-newunit>${ic('plus',18)} Create unit manually</button></div></section>`;
   const tot=units().reduce((a,u)=>a+u.est,0);
   const u=unitOf(sel.unit)||units().find(u=>ustats(u).st==='dev')||units()[0];sel.unit=u.id;const i=uidx(u);
   const cs=classes().filter(c=>c.unit===u.id).sort((a,b)=>a.date.localeCompare(b.date));
@@ -593,8 +595,8 @@ function vMateriales(){
   return topbar('Materials',`Step 4 · Materials adapted to each class in ${esc(gLabel())}.`)+
   `<section class="card"><div class="card-h"><div class="filters">${[['todas','All'],...Object.entries(MTYPES).map(([k,v])=>[k,v.n])].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-mfilter="${k}">${l}</button>`).join('')}</div>
   ${L.length>1?`<div class="filters"><button class="fbtn${!mc?' on':''}" data-mcourse="todos">All classes</button>${L.map(a=>`<button class="fbtn${mc===a?' on':''}" data-mcourse="${a.id}">${esc(cshort(a))}</button>`).join('')}</div>`:''}</div>
-  <p class="cm" style="margin:0 0 14px">To create materials, go to My lessons and click “Materials”. ${hlp('mat')}</p>
-  ${ms.length?`<div class="grid mats">${ms.map(m=>{const t=MTYPES[m.type],c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);return `<div class="mat"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="mtype" style="background:${t.c};color:${t.k}">${t.n}</span><span class="mtype" style="background:#eef1f4;color:#33475b">${esc(cshort(a))}</span>${m.ai?'<span class="mtype" style="background:#e6f7f1;color:#0b7a5f">AI</span>':''}</span><span class="mt">${esc(m.title)}</span><span class="cm">${c?c.plan.oa+' · '+fdate(c.date):''}</span><span style="display:flex;gap:6px;margin-top:auto"><button class="btn sm ghost" data-openmat="${m.id}">Open</button><button class="btn sm ghost" data-pdf="${m.id}">${ic('doc',16)} PDF</button><button class="btn sm ghost" data-delmat="${m.id}" style="color:#c0392b" aria-label="Delete ${esc(m.title)} for ${esc(cshort(a))}">Delete</button></span></div>`}).join('')}</div>`:'<div class="prev-empty" style="min-height:180px">No materials match this filter yet.<br>Go to <a href="#clases">My lessons</a> and click “Materials” on any lesson.</div>'}</section>`;
+  <p class="cm" style="margin:0 0 14px">To create materials, with AI or on your own, go to My lessons and click “Materials”. Open any material to edit it. ${hlp('mat')}</p>
+  ${ms.length?`<div class="grid mats">${ms.map(m=>{const t=MTYPES[m.type],c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);return `<div class="mat"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="mtype" style="background:${t.c};color:${t.k}">${t.n}</span><span class="mtype" style="background:#eef1f4;color:#33475b">${esc(cshort(a))}</span>${m.ai?'<span class="mtype" style="background:#e6f7f1;color:#0b7a5f">AI</span>':''}</span><span class="mt">${esc(m.title)}</span><span class="cm">${c?c.plan.oa+' · '+fdate(c.date):''}</span><span style="display:flex;gap:6px;margin-top:auto"><button class="btn sm ghost" data-openmat="${m.id}">${ic('pen',16)} Edit</button><button class="btn sm ghost" data-pdf="${m.id}">${ic('doc',16)} PDF</button><button class="btn sm ghost" data-delmat="${m.id}" style="color:#c0392b" aria-label="Delete ${esc(m.title)} for ${esc(cshort(a))}">Delete</button></span></div>`}).join('')}</div>`:'<div class="prev-empty" style="min-height:180px">No materials match this filter yet.<br>Go to <a href="#clases">My lessons</a> and click “Materials” on any lesson.</div>'}</section>`;
 }
 function matHTML(type,c,a){
   const o=cat().oas[c.plan.oa],p=c.plan,pf=profOf(a);
@@ -711,7 +713,7 @@ function matGen(type,cid,aids){
     if(nAI&&nAI<aids.length)toast('Some versions used a template because the AI did not respond.');else if(!nAI&&AI.ok)toast('AI unavailable right now. Templates were used instead.');
     openModal(`<h2>${MTYPES[type].n}</h2><p class="cm" style="margin:0 0 10px">One version per class. Review and adjust before using it.</p>${aiBadge(nAI>0,nAI?'adapted to each class profile':'')}${aids.length>1?`<div class="filters" style="margin:10px 0">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
     ${aids.map((x,i)=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${htmls[i]||matHTML(type,c,asgById(x))}</div>`).join('')}
-    <div class="mfoot"><button class="btn ghost" data-copy>${ic('copy',18)} Copy text</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`)});
+    <div class="mfoot"><button class="btn ghost" data-regenmat>${ic('spark',18)} Regenerate</button><button class="btn ghost" data-copy>${ic('copy',18)} Copy</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`)});
 }
 function vAbout(){
   const st=AI.ok===null?'Checking…':AI.ok?`Connected · Claude (${esc(AI.model||'Anthropic API')})`:'Not connected · template mode';
@@ -746,14 +748,26 @@ function viewClass(cid){const c=classes().find(c=>c.id===cid);const u=unitOf(c.u
   <div class="mfoot"><button class="btn ghost" data-delcls="${c.id}" style="color:#c0392b">Delete</button><button class="btn ghost" data-editcls="${c.id}">${ic('pen',18)} Edit plan</button><button class="btn ghost" data-close>Close</button></div>`)}
 function matPicker(cid,aid){const c=classes().find(c=>c.id===cid),L=grpAsg();
   const pre=aid?[aid]:L.filter(a=>!isDone(c,a)).map(a=>a.id);const sel0=pre.length?pre:L.map(a=>a.id);
-  openModal(`<h2>Generate materials</h2><p class="cm" style="margin:0 0 4px">For the lesson “${esc(c.plan.title)}” · ${c.plan.oa}</p>
+  mmode='ai';openModal(`<h2>Prepare materials</h2><p class="cm" style="margin:0 0 4px">For the lesson “${esc(c.plan.title)}” · ${c.plan.oa}</p>
+  <label class="f">How do you want to create it?</label><div class="filters" id="mmodes"><button class="fbtn on" data-mmode="ai">${ic('spark',16)} Generate with AI</button><button class="fbtn" data-mmode="own">${ic('pen',16)} Create my own</button></div>
   <label class="f">For which classes?</label><div class="chkl" id="mcur">${L.map(a=>`<label><input type="checkbox" value="${a.id}"${sel0.includes(a.id)?' checked':''}>${esc(cname(a))}${profOf(a).done?'':' <span class="cm">(profile pending)</span>'}</label>`).join('')}</div>
-  <p class="cm" style="margin:8px 0 0">One version is created per class, adapted to its class profile.</p>
+  <p class="cm" style="margin:8px 0 0" id="mmhint">One version is created per class, adapted to its class profile.</p>
   <label class="f">Type of material</label><div class="typegrid" style="margin-top:0">${Object.entries(MTYPES).map(([k,t])=>`<button class="tbtn" data-mtype="${k}" data-cls="${cid}"><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div><div class="mfoot"><button class="btn ghost" data-close>Cancel</button></div>`)}
 function matStart(type,cid,aids){const miss=aids.map(asgById).find(a=>!profOf(a).done);
   if(miss){openWizard(()=>matStart(type,cid,aids),true,miss.course);return}matGen(type,cid,aids)}
 function openMat(mid){const m=S.mats.find(m=>m.id===mid),c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);
-  openModal(`<h2>${MTYPES[m.type].n} · ${esc(cname(a))}</h2><p class="cm" style="margin:0 0 12px">${esc(m.title)}</p><div class="paper" data-paper="${a.id}" contenteditable="true">${m.html||matHTML(m.type,c,a)}</div><div class="mfoot"><button class="btn ghost" data-delmat="${m.id}" style="color:#c0392b;margin-right:auto">Delete materials</button><button class="btn ghost" data-copy>${ic('copy',18)} Copy text</button><button class="btn ghost" data-pdf="${m.id}">${ic('doc',18)} Download PDF</button><button class="btn pri" data-close>Done</button></div>`)}
+  openModal(`<h2>${MTYPES[m.type].n} · ${esc(cname(a))}</h2><p class="cm" style="margin:0 0 6px">${esc(m.title)}</p><p class="edhint">${ic('pen',16)} Click on any text to edit it, then save your changes.</p><div class="paper" data-paper="${a.id}" contenteditable="true">${m.html||matHTML(m.type,c,a)}</div><div class="mfoot"><button class="btn ghost" data-delmat="${m.id}" style="color:#c0392b;margin-right:auto">Delete</button><button class="btn ghost" data-regenone="${m.id}">${ic('spark',18)} Regenerate</button><button class="btn ghost" data-pdf="${m.id}">${ic('doc',18)} PDF</button><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-updmat="${m.id}">${ic('check',18)} Save changes</button></div>`)}
+function ownHTML(type,c,a){const p=c.plan,o=cat().oas[p.oa],W='<span class="cm">[Write here]</span>',L='<div class="line"></div>';
+  const head=`<h3>${MTYPES[type].n}: ${esc(p.title)}</h3><div class="cm">${SN[subjK()]} · ${esc(cname(a))} · ${p.oa}</div><p style="margin:10px 0"><b>Name:</b> ______________________ <b>Date:</b> ________</p>`;
+  if(type==='guia')return head+`<h4>Objective</h4><p>${esc(o.t)}</p><h4>Activity 1</h4><p>${W}</p><p><b>1.</b> ${W}</p>${L}${L}<p><b>2.</b> ${W}</p>${L}${L}<h4>Activity 2</h4><p>${W}</p><p><b>1.</b> ${W}</p>${L}${L}<h4>Extra challenge</h4><p>${W}</p>${L}`;
+  if(type==='ticket')return head+`<p><b>1.</b> ${W}</p>${L}${L}<p><b>2.</b> ${W}</p>${L}${L}<p><b>3.</b> ${W}</p>${L}<h4>How did I do today?</h4><p>☐ I understood it &nbsp; ☐ I have some questions &nbsp; ☐ I need help</p>`;
+  if(type==='ppt')return `<h3>Presentation: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa}</div>`+['Cover','Opening question','Key concepts','Activity','Closing'].map((t,i)=>`<div class="slide"><small>Slide ${i+1} · ${t}</small><div style="font-weight:800">${W}</div></div>`).join('');
+  return `<h3>Rubric: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa} · ${esc(o.t)}</div><div class="scroll"><table><thead><tr><th>Indicator</th><th>Achieved (3)</th><th>Developing (2)</th><th>Not yet achieved (1)</th></tr></thead><tbody>${o.ind.map(t=>`<tr><td><b>${esc(t)}</b></td><td>${W}</td><td>${W}</td><td>${W}</td></tr>`).join('')}</tbody></table></div>`}
+function matOwn(type,cid,aids){const c=classes().find(c=>c.id===cid);mt={type,cid,aids,tab:aids[0],ai:aids.map(()=>false)};
+  openModal(`<h2>${MTYPES[type].n} · your own</h2><p class="cm" style="margin:0 0 6px">One editable version per class. Replace the [Write here] parts with your content.</p><div class="aib">${ic('pen',16)} Created by you · no AI used.</div>${aids.length>1?`<div class="filters" style="margin:10px 0">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
+  ${aids.map(x=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${ownHTML(type,c,asgById(x))}</div>`).join('')}
+  <div class="mfoot"><button class="btn ghost" data-close>Cancel</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`);
+  const f=document.querySelector('#mbox [data-paper]:not([hidden])');f&&f.focus()}
 function newUnit(uid){
   const u=uid&&unitOf(uid);const used=new Set(units().filter(x=>x!==u).flatMap(x=>x.oas));
   const from=u?u.from:8,to=u?u.to:9;
@@ -843,7 +857,11 @@ document.addEventListener('click',e=>{
   if(d.mcourse){sel.mcourse=d.mcourse;rerender();return}
   if(d.view){viewClass(d.view);return}
   if(d.mat){matPicker(d.mat,d.aid);return}
-  if(d.mtype){const aids=[...document.querySelectorAll('#mcur input:checked')].map(x=>x.value);if(!aids.length){toast('Choose at least one class');return}matStart(d.mtype,d.cls,aids);return}
+  if(d.mmode){mmode=d.mmode;document.querySelectorAll('[data-mmode]').forEach(b=>b.classList.toggle('on',b.dataset.mmode===mmode));const h=$('#mmhint');if(h)h.textContent=mmode==='own'?'You get an editable template for each class. Write your own content, no AI.':'One version is created per class, adapted to its class profile.';return}
+  if(d.mtype){const aids=[...document.querySelectorAll('#mcur input:checked')].map(x=>x.value);if(!aids.length){toast('Choose at least one class');return}if(mmode==='own'){matOwn(d.mtype,d.cls,aids);return}matStart(d.mtype,d.cls,aids);return}
+  if(d.regenmat!==undefined){matStart(mt.type,mt.cid,mt.aids);return}
+  if(d.regenone){const m=S.mats.find(x=>x.id===d.regenone);if(m)matStart(m.type,m.cls,[m.asg]);return}
+  if(d.updmat){const m=S.mats.find(x=>x.id===d.updmat),p=document.querySelector('#mbox [data-paper]');if(m&&p){m.html=p.innerHTML;m.edited=true;save();rerender()}closeModal();toast('Changes saved');return}
   if(d.mtab){mt.tab=d.mtab;document.querySelectorAll('[data-paper]').forEach(p=>p.hidden=p.dataset.paper!==mt.tab);document.querySelectorAll('[data-mtab]').forEach(b=>b.classList.toggle('on',b.dataset.mtab===mt.tab));return}
   if(d.savemat!==undefined){const c=classes().find(c=>c.id===mt.cid);
     mt.aids.forEach(x=>{const html=document.querySelector(`[data-paper="${x}"]`).innerHTML;S.mats=S.mats.filter(m=>!(m.cls===c.id&&m.asg===x&&m.type===mt.type));S.mats.push({id:id(),asg:x,cls:c.id,type:mt.type,title:MTYPES[mt.type].n+': '+c.plan.title,html,ai:!!(mt.ai&&mt.ai[mt.aids.indexOf(x)])})});
@@ -868,7 +886,7 @@ document.addEventListener('click',e=>{
   if(d.profile!==undefined){openWizard(null,false,d.profile||focus().course);return}
   if(d.open){openGroupFor(d.open);save();closeModal();route==='inicio'?rerender():go('inicio');toast('Now working on '+gLabel()+' · '+cshort(asgById(d.open)));return}
   if(d.newcourse!==undefined){newCourse();return}
-  if(d.autoplan!==undefined){openModal(`<div class="loading" style="min-height:220px"><div class="spin"></div><b>Spreading the year’s LOs…</b><span class="cm">${esc(gLabel())} · March to December</span></div>`);setTimeout(()=>{const P=cat().plan,n=P.length;S.units[S.cur]=P.map((u,i)=>({id:id(),name:u.name,oas:u.oas.slice(),est:u.est,from:Math.round(i*10/n),to:Math.round((i+1)*10/n)-1}));save();closeModal();rerender();toast('Suggested plan ready. You can edit each unit.')},1500);return}
+  if(d.autoplan!==undefined){openModal(`<div class="loading" style="min-height:220px"><div class="spin"></div><b>Spreading the year’s LOs…</b><span class="cm">${esc(gLabel())} · March to December</span></div>`);setTimeout(()=>{const P=cat().plan,n=P.length;S.units[S.cur]=P.map((u,i)=>({id:id(),name:u.name,oas:u.oas.slice(),est:u.est,from:Math.round(i*10/n),to:Math.round((i+1)*10/n)-1}));save();closeModal();rerender();toast('Suggested plan ready, based on the curriculum. You can edit each unit.')},1500);return}
   if(d.delcourse){if(S.courses.length<2){toast('At least one class must remain');return}confirmCourse(d.delcourse);return}
   if(d.confirmcourse){const cid=d.confirmcourse,c=courseById(cid),gone=S.asg.filter(a=>a.course===cid);
     gone.forEach(a=>(S.classes[pk(a)]||[]).forEach(x=>{if(x.done)delete x.done[a.id]}));

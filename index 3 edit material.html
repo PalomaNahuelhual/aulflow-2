@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AulaFlow · Prototype</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: producto real, cercano y ordenado para docentes chilenos
+   IDEA: el libro de clases / planificador anual que avanza con el año
+   PICTURE: la app misma (panel, carta Gantt, tarjetas) + mascota robot
+   COLOUR and TYPE: marca AulaFlow: navy, verde azulado, colores de unidad; Nunito
+   LAYOUT: barra lateral + área de trabajo; apila bajo 900px */
+:root{color-scheme:light;--bg:#f4f8fb;--card:#fff;--ink:#0f2133;--mut:#5d6d7e;--line:#e3eaf0;--navy:#0c2235;--navy2:#143450;--teal:#0e8c72;--teal2:#14b08e;--mint:#e5f6f0;--u1:#8b7cf6;--u2:#2cc79a;--u3:#4aa8f0;--u4:#b38af0;--u5:#f5a83a;--u6:#ef6f8e;--warn:#f5a83a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--teal2);outline-offset:2px}
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.side{background:var(--navy);color:#dce7f0;padding:22px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:0 8px 22px;color:#fff}
+.logo b{font-size:25px;font-weight:900;line-height:1}.logo b span{color:#3fe0b8}.logo small{display:block;font-size:12.5px;color:#a9bccc;font-weight:600}
+.nav{display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:12px;color:#dce7f0;text-decoration:none;font-weight:700;font-size:15.5px;min-height:44px}
+.nav:hover{background:var(--navy2)}.nav.on{background:var(--teal);color:#fff}
+.nav.sub{padding-left:46px;font-weight:600;font-size:14.5px;min-height:38px}
+.nav.sub.on{background:rgba(20,176,142,.25)}
+.nav svg{flex:none}
+.sidefoot{margin-top:auto;font-size:13px;color:#a9bccc;padding:12px 8px;display:flex;gap:10px;align-items:center}
+.flag{width:34px;height:24px;border-radius:4px;background:linear-gradient(#fff 50%,#d52b1e 50%);position:relative;flex:none}.flag:before{content:"";position:absolute;left:0;top:0;width:12px;height:12px;background:#0039a6;border-top-left-radius:4px}
+.reset{background:none;border:1px solid #2c4a66;color:#a9bccc;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 8px 6px}
+main{padding:26px clamp(16px,3vw,40px) 40px;width:100%;max-width:1760px}
+.top{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:22px}
+.top h1{margin:0;font-size:clamp(26px,3vw,36px);line-height:1.1;font-weight:900}
+.top p{margin:4px 0 0;color:var(--mut);font-size:16.5px}
+.top .grow{flex:1 1 300px}
+.pills{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;font-weight:700;font-size:14.5px}
+.pill select{border:0;background:none;font-weight:700;padding:10px 0;min-height:42px;font-size:15px}
+.icon-btn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;position:relative}
+.dot{position:absolute;top:9px;right:10px;width:9px;height:9px;border-radius:50%;background:#ef4444;border:2px solid #fff}
+.crumbs{font-size:14px;color:var(--mut);margin-bottom:6px;font-weight:600}.crumbs b{color:var(--ink)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 2px 10px rgba(15,33,51,.04)}
+.card h2{margin:0;font-size:20px;font-weight:900;display:flex;align-items:center;gap:10px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.grid{display:grid;gap:18px}
+.g-dash{grid-template-columns:minmax(0,1.45fr) minmax(0,1fr)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:10px 18px;min-height:44px;font-weight:800;border:1px solid transparent;font-size:15px;text-decoration:none}
+.btn.pri{background:var(--teal);color:#fff}.btn.pri:hover{background:#0b7761}
+.btn.out{background:#fff;border-color:var(--teal);color:var(--teal)}
+.btn.ghost{background:#fff;border-color:var(--line);color:var(--ink)}
+.btn.sm{min-height:36px;padding:6px 12px;font-size:14px;border-radius:10px}
+.btn:disabled{opacity:.5;cursor:default}
+.hero{display:flex;align-items:center;gap:22px;background:linear-gradient(100deg,#e3f6f0,#eef9f6 60%,#dff3ee);border:1px solid #cdeee3;border-radius:20px;padding:18px 26px;margin-bottom:18px;overflow:hidden;flex-wrap:wrap}
+.hero h2{margin:0;font-size:clamp(20px,2.2vw,27px);font-weight:900;line-height:1.15}.hero p{margin:4px 0 0;color:var(--mut)}
+.hero .grow{flex:1 1 260px}
+.robot{flex:none}
+.gantt{position:relative}
+.g-months{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));font-weight:800;font-size:14px;text-align:center;color:#33475b}
+.g-body{position:relative;display:grid;grid-template-columns:repeat(10,minmax(0,1fr));margin-top:8px}
+.g-col{border-left:1px solid var(--line)}.g-col.now{background:var(--mint);border-radius:8px}
+.g-bars{position:absolute;inset:6px 0;display:flex;flex-direction:column;gap:8px}
+.g-bar{position:relative;height:30px}
+.g-bar span{position:absolute;top:0;height:30px;border-radius:9px;color:#fff;font-weight:700;font-size:13.5px;padding:5px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;border:0}
+.g-bar span:hover{filter:brightness(.95)}
+.urow{display:grid;grid-template-columns:48px minmax(0,1fr) 20px;gap:14px;align-items:center;padding:11px 10px;border-radius:14px;border:1px solid transparent;cursor:pointer;width:100%;background:none;text-align:left}
+.urow+.urow{border-top-color:var(--line);border-radius:0}
+.urow:hover{background:#f7fafc}
+.urow.act{border:1.5px solid var(--teal2);background:#f2fcf8;border-radius:14px}
+.uic{width:46px;height:46px;border-radius:12px;display:grid;place-items:center;font-weight:900;font-size:15px}
+.urow b{display:block;font-size:16px;line-height:1.3}.urow .ubar{display:flex;align-items:center;gap:10px;margin-top:6px;font-size:13px;color:var(--mut)}.urow .ubar .bar{flex:1;height:7px;max-width:220px}.urow small{color:var(--mut);font-size:14px}
+.tag{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px;font-weight:800;font-size:13.5px;white-space:nowrap}
+.t-ok{background:#dcf7e8;color:#0b7a46}.t-dev{background:#e0f0fe;color:#1b6fb5}.t-pen{background:#eef1f4;color:#4b5b6b}
+.chip{display:inline-block;border-radius:8px;padding:2px 9px;font-weight:800;font-size:13px;background:#dcf7e8;color:#0b7a46;white-space:nowrap;margin:2px 4px 2px 0}
+.donut-w{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.legend{display:grid;gap:12px;font-size:15px;flex:1 1 200px}
+.legend div{display:grid;grid-template-columns:14px 1fr auto auto;gap:10px;align-items:center}
+.legend i{width:13px;height:13px;border-radius:50%}
+.cont{background:linear-gradient(120deg,#f1effe,#f6f3ff);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:12px}
+.cont h3{margin:0;font-size:21px;font-weight:900}
+.next{background:#fff;border-radius:12px;padding:12px 14px;font-size:14.5px;border:1px solid #e6e1fb}
+.bar{height:10px;background:#edf1f5;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;border-radius:99px;background:var(--teal2);transition:width .5s}
+.info-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;padding:14px 4px}
+.info-row>div{display:flex;gap:12px;align-items:center;padding:4px 18px}.info-row>div+div{border-left:1px solid var(--line)}
+.info-row b{display:block;font-size:15px}.info-row span{color:var(--mut);font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{font-size:13.5px;text-align:left;color:#33475b;background:#f4f7fa;padding:10px 12px;font-weight:800}
+td{padding:12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr.click{cursor:pointer}tr.click:hover td{background:#f8fbfd}
+.code{display:inline-grid;place-items:center;min-width:48px;height:32px;border-radius:9px;font-weight:900;font-size:14px}
+.g-crear{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+label.f{display:block;font-weight:800;font-size:15px;margin:14px 0 6px}
+.inp{width:100%;min-height:46px;border:1px solid #d5dee6;border-radius:12px;padding:10px 12px;background:#fff;font-size:16px}
+.ind{background:#eefaf5;border-radius:12px;padding:10px 14px;font-size:14.5px;display:grid;gap:6px}
+.ind div{display:flex;gap:8px}.ind div:before{content:"✓";color:var(--teal);font-weight:900}
+.navb{background:none;border:0;width:100%;text-align:left;cursor:pointer}
+.ctx{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#f4f7fa;border-radius:12px;padding:10px 14px;margin-top:16px;font-size:14px;flex-wrap:wrap}
+.prev-empty{display:grid;place-items:center;text-align:center;color:var(--mut);min-height:360px;border:2px dashed var(--line);border-radius:16px;padding:20px}
+.qbox{background:linear-gradient(110deg,#e3f6f0,#f0faf7);border-radius:14px;padding:16px 18px;margin-bottom:12px}
+.qbox h3{margin:0 0 4px;font-size:21px;line-height:1.2;font-weight:900}.qbox p{margin:0;color:var(--mut);font-size:14.5px}
+.phase{display:grid;grid-template-columns:150px minmax(0,1fr);gap:12px;margin-bottom:10px;animation:up .45s both}
+.phase .ph{border-radius:12px;padding:12px;font-weight:900;font-size:15.5px}.phase .ph small{display:block;font-weight:600;color:var(--mut)}
+.phase ul{margin:0;padding:12px 12px 12px 30px;border:1px solid var(--line);border-radius:12px;font-size:14.5px}
+.p1{background:#efecfe}.p2{background:#e3f6f0}.p3{background:#fff4e0}
+.adec{background:#fff8ec;border:1px solid #fbe3b8;border-radius:12px;padding:10px 14px;font-size:14px;margin-top:6px;animation:up .45s both}
+@keyframes up{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.loading{display:grid;place-items:center;min-height:360px;text-align:center;gap:14px}
+.steps{display:grid;gap:8px;text-align:left;font-size:15px}
+.steps div{opacity:.35;transition:opacity .3s}.steps div.on{opacity:1}.steps div.on:before{content:"✓ ";color:var(--teal);font-weight:900}
+.spin{width:44px;height:44px;border-radius:50%;border:4px solid var(--mint);border-top-color:var(--teal);animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.filters{display:flex;gap:8px;flex-wrap:wrap}
+.fbtn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;min-height:38px}.fbtn.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.crow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line)}
+.check{width:32px;height:32px;border-radius:9px;border:2px solid #c3cfda;background:#fff;display:grid;place-items:center;color:#fff;font-weight:900;margin:0 auto}
+.check.on{background:var(--teal2);border-color:var(--teal2)}
+.crow.done .ct{text-decoration:line-through;color:var(--mut)}
+.ct{font-weight:800}.cm{font-size:13.5px;color:var(--mut)}
+.cact{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.ugroup{margin-bottom:18px}.ugroup h3{display:flex;align-items:center;gap:10px;margin:0 0 4px;font-size:17px}
+.sw{width:12px;height:12px;border-radius:4px;flex:none}
+.mats{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.mat{border:1px solid var(--line);border-radius:16px;padding:16px;background:#fff;display:flex;flex-direction:column;gap:8px;text-align:left}
+.mat .mt{font-weight:900;font-size:16px;line-height:1.25}
+.mtype{font-size:12.5px;font-weight:800;border-radius:6px;padding:2px 8px;align-self:flex-start}
+.edhint{display:flex;align-items:center;gap:6px;margin:0 0 10px;font-size:14px;font-weight:700;color:var(--teal-ink,#0b7a62)}
+.paper[contenteditable]:focus{outline:2px solid #14a383;outline-offset:2px}
+.paper{background:#fff;border:1px solid var(--line);border-radius:12px;padding:24px 26px;font-size:15px;max-height:56vh;overflow:auto}
+.paper h3{margin:0 0 4px;font-size:21px}.paper h4{margin:16px 0 6px;font-size:16px}
+.paper .line{border-bottom:1px solid #cfd8e0;height:26px}
+.paper table td,.paper table th{border:1px solid var(--line);font-size:14px;padding:8px}
+.slide{border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:10px;background:#fafcfd}.slide small{color:var(--teal);font-weight:800}
+.modal{position:fixed;inset:0;background:rgba(12,34,53,.5);display:none;place-items:center;padding:16px;z-index:50}
+.modal.open{display:grid}
+.mbox{background:#fff;border-radius:20px;padding:24px;width:min(720px,100%);max-height:92vh;overflow:auto;animation:up .25s both}
+.mbox h2{margin:0 0 4px;font-size:22px}
+.mfoot{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px}
+.typegrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.tbtn{border:1.5px solid var(--line);border-radius:14px;background:#fff;padding:14px;text-align:left;min-height:44px}
+.tbtn b{display:block}.tbtn small{color:var(--mut)}
+.tbtn:hover{border-color:var(--teal2);background:#f3fcf9}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--navy);color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;opacity:0;transition:.3s;z-index:60;pointer-events:none;max-width:90vw}
+.toast.show{opacity:1;transform:translateX(-50%)}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.kpi b{display:block;font-size:clamp(28px,3vw,38px);font-weight:900;line-height:1.1}.kpi span{color:var(--mut);font-size:14.5px}
+.hbar{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr) 80px;gap:12px;align-items:center;margin:10px 0;font-size:14.5px}
+.hbar .bar{height:14px}.hbar em{font-style:normal;font-weight:800;text-align:right;white-space:nowrap}
+.note{font-size:13px;color:var(--mut);margin-top:14px}
+.oalist{display:grid;gap:10px}
+.oa{display:grid;grid-template-columns:70px minmax(0,1fr) auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:#fff}
+.chkl{display:flex;flex-wrap:wrap;gap:8px}.chkl label{display:flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:14px;cursor:pointer}
+.num{width:26px;height:26px;border-radius:50%;background:#1d3d5a;display:grid;place-items:center;font-size:13px;font-weight:900;flex:none}.nav.on .num{background:#fff;color:var(--teal)}
+.navlbl{font-size:12.5px;color:#7f97ab;padding:16px 14px 4px;font-weight:700}
+.hlp{width:24px;height:24px;border-radius:50%;border:1.5px solid #9fb2c3;background:#fff;color:#4b5f72;font-weight:900;font-size:13px;display:inline-grid;place-items:center;padding:0;vertical-align:middle;margin-left:4px;flex:none;line-height:1}.hlp:hover{border-color:var(--teal);color:var(--teal)}
+#tip{position:absolute;z-index:70;width:min(300px,90vw);background:var(--navy);color:#e6eef5;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.45;box-shadow:0 10px 30px rgba(12,34,53,.3);display:none}#tip b{display:block;color:#fff;margin-bottom:3px;font-size:14.5px}
+.stepper{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:18px}
+.stp{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--mut)}.stp i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:900;background:#fff;border:2px solid #cfe3dc;flex:none}
+.stp.done i{background:var(--teal2);border-color:var(--teal2);color:#fff}.stp.cur{color:var(--ink)}.stp.cur i{border-color:var(--teal);color:var(--teal);box-shadow:0 0 0 5px rgba(20,176,142,.18)}
+.stp:not(:last-child):after{content:"";flex:1;height:2px;background:#cfe3dc;min-width:8px}
+.eyebrow{font-size:14.5px;font-weight:800;color:var(--teal);margin-bottom:2px}
+.nextcls{background:#fff;border:1px solid #cdeee3;border-radius:14px;padding:12px 14px;margin-top:14px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.btn.big{min-height:52px;padding:12px 24px;font-size:16.5px}
+.linkish{background:none;border:0;padding:0;text-align:left;cursor:pointer;font-size:16px}.linkish:hover{text-decoration:underline}
+h3.sub{font-size:16px;margin:4px 0 8px;display:flex;align-items:center;gap:4px}
+.mini{display:flex;gap:10px;align-items:center;padding:10px 4px;border:0;border-bottom:1px solid var(--line);width:100%;background:none;text-align:left;font-size:14.5px;min-height:44px}.mini:hover{background:#f7fafc}
+.mini .st{width:22px;height:22px;border-radius:6px;border:2px solid #c3cfda;flex:none;display:grid;place-items:center;font-size:12px;color:#fff;font-weight:900}.mini .st.on{background:var(--teal2);border-color:var(--teal2)}
+.g-plan{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+.opts{display:grid;gap:8px}.opt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px;min-height:46px;cursor:pointer;font-size:15px}.opt:has(input:checked){border-color:var(--teal2);background:#f2fcf8}.opt input{width:18px;height:18px;accent-color:var(--teal)}
+textarea.inp{resize:vertical;min-height:70px}
+.wz-h{display:flex;gap:12px;align-items:flex-start;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:14px}.wz-h b{display:block;font-size:21px}.wz-h span{color:var(--mut);font-size:14.5px}
+.wz-meta{display:flex;justify-content:space-between;font-size:14px;color:var(--mut)}.wz-meta b{color:var(--ink)}
+.wz-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}.wz-bar i{height:6px;border-radius:9px;background:#d5dee6}.wz-bar i.on{background:var(--teal)}
+.pfbox{display:flex;gap:12px;align-items:flex-start;background:#fff8ec;border:1px solid #fbe3b8;border-radius:14px;padding:14px 16px;font-size:14.5px}.pfbox.ok{background:#f2fcf8;border-color:#c9eee0}
+.lk{font-size:14px;color:var(--teal);text-decoration:underline;font-weight:800;margin-top:4px}
+.nico{position:relative;display:grid;flex:none}.ndot{position:absolute;top:-3px;right:-4px;width:11px;height:11px;border-radius:50%;background:#f5a83a;border:2px solid var(--navy)}.nsub{display:block;font-size:12.5px;font-weight:700;color:#f5c27a;line-height:1.2}
+.adec ul{margin:6px 0 0;padding-left:20px}
+.t-warn{background:#fdf1e0;color:#a8650c}
+.ccards{grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr))}
+.addc{display:grid;place-items:center;align-content:center;gap:6px;border:2px dashed #cfdbe4;background:#fbfdfe;min-height:220px;cursor:pointer;text-align:center;font-size:16px}.addc:hover{border-color:var(--teal2)}
+.cmpc{background:#f4f7fa;border-radius:12px;padding:12px 14px;font-size:14px}.cmpc.hi{background:#f2fcf8;border:1px solid #c9eee0}.cmpc ul{margin:6px 0 0;padding-left:18px}
+.cmpgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.cchk{display:flex;flex-wrap:wrap;gap:5px;max-width:156px}
+.ck{min-width:66px;min-height:34px;border-radius:9px;border:2px solid #c3cfda;background:#fff;font-weight:800;font-size:13.5px;padding:2px 8px;color:#4b5b6b}.ck.on{background:var(--teal2);border-color:var(--teal2);color:#fff}
+.cstl{display:flex;gap:5px;flex-wrap:wrap}.cst{border-radius:99px;padding:3px 10px;font-weight:800;font-size:13px;background:#eef1f4;color:#4b5b6b;white-space:nowrap}.cst.on{background:#dcf7e8;color:#0b7a46}.cst.sm{font-size:12px;padding:2px 8px}
+.objbox{background:#f2fcf8;border:1px solid #c9eee0;border-radius:12px;padding:10px 14px;margin-bottom:12px;font-size:15px}.objbox b{display:flex;align-items:center;gap:6px;font-size:14.5px}.objtxt{margin-top:4px;min-height:22px}
+.pbox{border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-size:14.5px}.pbox b{display:flex;align-items:center;gap:6px}.plist{margin:6px 0 0;padding-left:20px}
+[contenteditable=true]{outline:1.5px dashed #9fd9c6;outline-offset:3px;border-radius:6px}
+.ughead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 0 4px}.ughead h3{margin:0}
+.cnum{width:26px;height:26px;border-radius:8px;background:#eef1f4;display:grid;place-items:center;font-weight:900;font-size:13px;flex:none}
+.aib{display:flex;align-items:center;gap:8px;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:700;background:#f4f7fa;color:#4b5b6b;margin-bottom:12px}.aib.on{background:#efecfe;color:#4a3bb5}
+.ab-grid{grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr))}.ab h2{margin-bottom:10px}.ab p{margin:0 0 8px;font-size:15.5px}.abl{margin:0;padding-left:20px;display:grid;gap:8px;font-size:15px}
+.aistat{background:#f4f7fa;border-radius:10px;padding:8px 12px}.aistat.on{background:#e6f7f1}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:1100px){.g-dash,.g-crear,.g-plan{grid-template-columns:minmax(0,1fr)}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:901px){.app{background:linear-gradient(90deg,var(--navy) 250px,var(--bg) 250px)}}
+@media(max-width:900px){.logo{flex:none}.nsub{display:none}.ndot{border-color:var(--navy)}.app{grid-template-columns:minmax(0,1fr)}.side{position:static;height:auto;flex-direction:row;overflow-x:auto;padding:10px;gap:4px;align-items:center}.logo{padding:0 10px 0 4px}.logo small,.sidefoot,.reset,.navlbl{display:none}.nav{white-space:nowrap;flex:none}.info-row{grid-template-columns:repeat(2,minmax(0,1fr))}.info-row>div:nth-child(3){border-left:0}}
+@media(max-width:600px){.stp span{display:none}.phase{grid-template-columns:minmax(0,1fr)}.urow{grid-template-columns:40px minmax(0,1fr) 20px}.urow .tag{display:none}.hbar{grid-template-columns:minmax(0,1fr) 70px}.hbar .bar{grid-column:1/-1;order:3}.crow{grid-template-columns:minmax(0,1fr)}.cchk{flex-direction:row;flex-wrap:wrap}.cact{justify-content:flex-start}.g-bar span{font-size:11.5px;padding:6px}.typegrid,.two{grid-template-columns:minmax(0,1fr)}.robot{display:none}table{font-size:13.5px}}
+.login{position:fixed;inset:0;z-index:80;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);background:radial-gradient(circle at 15% 85%,#d4f0e6 0,transparent 40%),radial-gradient(circle at 95% 90%,#d9f2ea 0,transparent 35%),linear-gradient(135deg,#f3fbf8,#eaf6f2);overflow:auto;font-family:Nunito,system-ui,sans-serif;color:#0f2133}
+.login[hidden]{display:none}
+.lg-left{padding:clamp(28px,5vw,72px) clamp(24px,5vw,80px) 0;display:flex;flex-direction:column}
+.lg-brand{display:flex;align-items:center;gap:12px}.lg-brand b{font-size:40px;font-weight:900;letter-spacing:-.5px;color:#0f2133}.lg-brand b span{color:#14a383}
+.lg-brand.big{justify-content:center}.lg-brand.big b{font-size:54px}
+.lg-left h1{font-size:clamp(32px,3.4vw,46px);line-height:1.15;font-weight:900;margin:36px 0 28px;max-width:560px;text-wrap:balance}
+.swash{position:relative;white-space:nowrap}.swash:after{content:"";position:absolute;left:28%;right:-4%;bottom:-12px;height:7px;border-radius:9px;background:#5fdcb7}
+.lg-feats{list-style:none;padding:0;margin:0;display:grid;gap:18px;font-size:clamp(17px,1.5vw,21px)}
+.lg-feats li{display:flex;align-items:center;gap:22px}.lg-feats i{width:62px;height:62px;border-radius:16px;background:#d8f2e9;color:#14a383;display:grid;place-items:center;flex:none}
+.lg-art{width:min(620px,100%);margin-top:auto;padding-top:24px}
+.lg-right{display:grid;place-items:center;padding:clamp(20px,4vw,48px)}
+.lg-card{background:#fff;border-radius:32px;box-shadow:0 20px 60px rgba(15,60,50,.08);padding:clamp(28px,4vw,56px) clamp(24px,4vw,64px);width:min(780px,100%)}
+.lg-tag{text-align:center;color:#5d6d7e;font-size:clamp(17px,1.6vw,22px);margin:8px 0 34px}
+.lg-l{display:flex;align-items:center;gap:12px;font-weight:800;font-size:18px;margin:18px 0 10px}
+.lg-in{width:100%;min-height:58px;border:1.5px solid #d5dee6;border-radius:14px;padding:12px 22px;font:inherit;font-size:18px;background:#fff;color:#0f2133}
+.lg-in:focus{outline:none;border-color:#14b08e;box-shadow:0 0 0 4px rgba(20,176,142,.15)}
+.lg-pw{position:relative}.lg-pw .lg-in{padding-right:62px}.lg-eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);width:46px;height:46px;border:0;background:none;color:#5d6d7e;border-radius:10px;cursor:pointer}
+.lg-row{display:flex;justify-content:flex-end;margin-top:14px}
+.lg-link{background:none;border:0;padding:4px 0;color:#14a383;font:inherit;font-size:17px;font-weight:700;cursor:pointer}.lg-link:hover{text-decoration:underline}.lg-link.strong{font-weight:900;font-size:20px}
+.lg-err{color:#c0392b;font-weight:700;min-height:22px;margin:8px 0 4px;font-size:15px}
+.lg-btn{width:100%;min-height:62px;border:0;border-radius:14px;background:linear-gradient(180deg,#36b894,#14a383);color:#fff;font:inherit;font-size:21px;font-weight:900;cursor:pointer;box-shadow:0 6px 16px rgba(20,163,131,.25)}.lg-btn:hover{filter:brightness(.96)}.lg-btn:disabled{opacity:.7;cursor:default}
+.lg-or{display:flex;align-items:center;gap:22px;color:#5d6d7e;font-size:18px;margin:24px 8%}.lg-or:before,.lg-or:after{content:"";flex:1;height:1px;background:#dfe6ec}
+.lg-g{width:100%;min-height:62px;border:1.5px solid #d5dee6;border-radius:14px;background:#fff;font:inherit;font-size:20px;font-weight:700;color:#0f2133;display:flex;align-items:center;justify-content:center;gap:14px;cursor:pointer}.lg-g:hover{background:#f7fafc}
+.lg-foot{text-align:center;color:#5d6d7e;font-size:18px;margin:26px 0 0}
+.lg-demo{text-align:center;color:#8193a4;font-size:13px;margin:14px 0 0}
+.logout{background:none;border:1px solid #2c4a66;color:#a9bccc;border-radius:10px;padding:8px 10px;font-size:13px;margin:0 8px 6px}
+@media(max-width:980px){.login{grid-template-columns:minmax(0,1fr)}.lg-left{padding-bottom:8px}.lg-left h1{margin:20px 0 18px}.lg-art{display:none}.lg-brand.big{display:none}.lg-tag{margin-top:0}}
+@media(max-width:600px){.lg-feats{display:none}.lg-left h1{font-size:28px}.lg-brand b{font-size:32px}}
+</style>
+</head>
+<body>
+<div class="login" id="login" hidden>
+  <section class="lg-left">
+    <div class="lg-brand"><svg width="54" height="44" viewBox="0 0 24 20" fill="none" stroke="#14a383" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M1 3c3.5-1.5 7-1.2 11 1.5C16 1.8 19.5 1.5 23 3v15c-3.5-1.3-7-1-11 1.5C8 17 4.5 16.7 1 18z"/><path d="M12 4.5v15"/></svg><b>Aula<span>Flow</span></b></div>
+    <h1>Your teaching planning, <span class="swash">all in one place</span></h1>
+    <ul class="lg-feats">
+      <li><i><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M12 13v4M10 15h4"/></svg></i>Organize your annual plan, units, and lessons.</li>
+      <li><i><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></i>Create and reuse teaching materials.</li>
+      <li><i><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 20v-5M10 20V9M15 20v-7M20 20V5M3 21h18"/></svg></i>Track your curriculum progress.</li>
+    </ul>
+    <svg class="lg-art" viewBox="0 0 640 330" aria-hidden="true">
+      <ellipse cx="320" cy="300" rx="300" ry="26" fill="#d9f1e9"/>
+      <g transform="translate(30 220)"><rect x="0" y="40" width="170" height="34" rx="6" fill="#8fdcc4"/><rect x="0" y="40" width="170" height="8" rx="4" fill="#b9ecdc"/><rect x="12" y="4" width="160" height="36" rx="6" fill="#2fbf94"/><rect x="150" y="10" width="18" height="24" fill="#f4fbf8"/><rect x="152" y="46" width="14" height="22" fill="#f4fbf8"/></g>
+      <g transform="translate(95 120)"><path d="M0 110h70l-8 60H8z" fill="#f2f6f9" stroke="#dfe7ee" stroke-width="2"/><path d="M35 110C30 70 10 55-20 50c25 25 35 40 55 60z" fill="#5fbf6c"/><path d="M35 110C40 60 60 30 90 25c-15 35-30 60-55 85z" fill="#4caf5b"/><path d="M35 110C35 70 25 40 35 0c20 40 15 75 0 110z" fill="#6fcf7a"/><path d="M35 110c-25-5-45-25-60-30 25-5 45 5 60 30z" fill="#7bd585"/></g>
+      <g transform="translate(220 70)"><path d="M10 0h250a14 14 0 0 1 14 14v170H-4V14A14 14 0 0 1 10 0z" fill="#3a5873"/><rect x="8" y="12" width="258" height="164" rx="6" fill="#f4f8fb"/><rect x="8" y="12" width="56" height="164" rx="6" fill="#264763"/><rect x="18" y="30" width="36" height="9" rx="4" fill="#3fe0b8"/><g fill="#9fb4c6"><rect x="18" y="50" width="30" height="6" rx="3"/><rect x="18" y="66" width="30" height="6" rx="3"/><rect x="18" y="82" width="30" height="6" rx="3"/></g><rect x="76" y="24" width="120" height="10" rx="5" fill="#dde6ee"/><rect x="76" y="46" width="82" height="52" rx="8" fill="#fff" stroke="#e3eaf0"/><rect x="86" y="58" width="44" height="6" rx="3" fill="#14b08e"/><rect x="86" y="72" width="60" height="5" rx="2.5" fill="#dde6ee"/><rect x="168" y="46" width="88" height="52" rx="8" fill="#e8eef3"/><rect x="76" y="108" width="180" height="58" rx="8" fill="#fff" stroke="#e3eaf0"/><rect x="86" y="122" width="40" height="6" rx="3" fill="#14b08e"/><rect x="150" y="122" width="40" height="6" rx="3" fill="#14b08e"/><rect x="86" y="138" width="56" height="5" rx="2.5" fill="#dde6ee"/><rect x="150" y="138" width="56" height="5" rx="2.5" fill="#dde6ee"/><path d="M-30 184h334l-26 40H-4z" fill="#cdd9e3"/><path d="M-30 184h334v6H-30z" fill="#b6c6d3"/><rect x="110" y="196" width="60" height="10" rx="4" fill="#b6c6d3"/></g>
+      <g stroke="#2fbf94" stroke-width="6" stroke-linecap="round"><path d="M500 52l-6 20M520 66l-16 12M526 92h-18"/></g>
+      <g transform="translate(470 210)"><path d="M0 0h70v54a18 18 0 0 1-18 18H18A18 18 0 0 1 0 54z" fill="#fff" stroke="#dfe7ee" stroke-width="2"/><path d="M70 14c22 0 22 34 0 34" fill="none" stroke="#dfe7ee" stroke-width="7"/><path d="M22 26c4-2 8-2 13 1 5-3 9-3 13-1v18c-4-2-8-2-13 1-5-3-9-3-13-1z" fill="none" stroke="#14a383" stroke-width="3"/><path d="M28-14c-6-8 6-12 0-22M42-14c-6-8 6-12 0-22" fill="none" stroke="#b6c6d3" stroke-width="3" stroke-linecap="round"/></g>
+    </svg>
+  </section>
+  <section class="lg-right">
+    <div class="lg-card">
+      <div class="lg-brand big"><svg width="74" height="60" viewBox="0 0 24 20" fill="none" stroke="#14a383" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M1 3c3.5-1.5 7-1.2 11 1.5C16 1.8 19.5 1.5 23 3v15c-3.5-1.3-7-1-11 1.5C8 17 4.5 16.7 1 18z"/><path d="M12 4.5v15"/></svg><b>Aula<span>Flow</span></b></div>
+      <p class="lg-tag" id="lgTag">Less time planning, more time teaching.</p>
+      <form id="lgForm" novalidate>
+        <div id="lgNameRow" hidden><label class="lg-l" for="lgName"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14a383" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Full name</label><input class="lg-in" id="lgName" autocomplete="name" placeholder="Paloma Nahuelhual"></div>
+        <label class="lg-l" for="lgEmail"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14a383" stroke-width="2" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>Email address</label>
+        <input class="lg-in" id="lgEmail" type="email" autocomplete="email" placeholder="teacher@school.cl">
+        <label class="lg-l" for="lgPass"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#14a383" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Password</label>
+        <div class="lg-pw"><input class="lg-in" id="lgPass" type="password" autocomplete="current-password" placeholder="••••••••"><button type="button" class="lg-eye" id="lgEye" aria-label="Show password" aria-pressed="false"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+        <div class="lg-row"><button type="button" class="lg-link" id="lgForgot">Forgot your password?</button></div>
+        <p class="lg-err" id="lgErr" role="alert"></p>
+        <button class="lg-btn" id="lgSubmit">Log in</button>
+      </form>
+      <div class="lg-or"><span>or</span></div>
+      <button type="button" class="lg-g" id="lgGoogle"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#5d6d7e" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>Continue with Google</button>
+      <p class="lg-foot"><span id="lgSwitchTxt">Don’t have an account?</span> <button type="button" class="lg-link strong" id="lgSwitch">Sign up</button></p>
+      <p class="lg-demo">Prototype: any email and password will work. Nothing is sent or stored.</p>
+    </div>
+  </section>
+</div>
+<div class="app">
+  <aside class="side" id="side"></aside>
+  <main id="main"></main>
+</div>
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="mbox" id="mbox"></div></div>
+<div class="toast" id="toast"></div>
+<div id="tip" role="tooltip"></div>
+<script>
+{
+const MONTHS=['Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const COLORS=['var(--u1)','var(--u2)','var(--u3)','var(--u4)','var(--u5)','var(--u6)'];
+const TINTS=['#efecfe','#dff6ee','#e2f1fd','#f3ecfd','#fdf1e0','#fde6ec'];
+const METHODS=['Inquiry-based learning (IBL)','Project-based learning (PBL)','Cooperative learning','Gamification','Interactive lecture'];
+const MTYPES={guia:{n:'Worksheet',d:'Activities and questions for students',c:'#e2f1fd',k:'#1b6fb5'},ticket:{n:'Exit ticket',d:'Short formative assessment',c:'#fdf1e0',k:'#a8650c'},ppt:{n:'Presentation',d:'Slide outline for the lesson',c:'#efecfe',k:'#5b48d6'},rubrica:{n:'Rubric',d:'Criteria and achievement levels',c:'#dff6ee',k:'#0b7a46'}};
+// Catálogo de LO de ejemplo para el prototipo (verificar redacción oficial en curriculumnacional.cl)
+const CAT={
+cn:{name:'Natural Sciences',oas:{
+'LO 1':{t:'Recognize that an ecosystem is made up of living things and non-living elements that interact with each other.',topic:'ecosystems',q:'How do living things relate to their environment?',ind:['Identify living and non-living elements of an ecosystem.','Describe interactions between living things and their environment.','Give examples of ecosystems in Chile.'],act:'walk around the schoolyard and record living and non-living elements',qs:['Name three living things and three non-living elements you observed.','What would happen to plants if there were no water in the ecosystem?','Draw an ecosystem in Chile and mark two interactions.'],titles:['What is in an ecosystem?','Living things and non-living elements','Ecosystems of Chile','Interactions in the ecosystem']},
+'LO 4':{t:'Analyze the effects of human activity on ecosystems and propose measures to protect them.',topic:'human impact on ecosystems',q:'How do our actions affect nature?',ind:['Describe effects of human activity on an ecosystem.','Distinguish actions that harm from actions that protect.','Propose protection measures.'],act:'analyze photos of ecosystems before and after human intervention',qs:['Name a human activity that harms an ecosystem and explain why.','Propose two measures to protect a wetland.','What can you do at your school to care for the environment?'],titles:['Human footprints in nature','Harm or protect?','Measures to care for ecosystems','Protection campaign']},
+'LO 11':{t:'Recognize, describe and compare the solid, liquid and gas states of matter.',topic:'the states of matter',q:'How can we classify matter?',ind:['Identify examples of solids, liquids and gases.','Compare properties of the states of matter.','Classify materials by their state.'],act:'classify classroom objects by their state and record their properties',qs:['Write two examples of solids, liquids and gases from your home.','How is a liquid different from a solid?','Why does the air in a balloon take up space?'],titles:['How can we classify matter?','Solids, liquids and gases','Properties of each state','Changes of state in the kitchen']},
+'LO 12':{t:'Measure the mass, volume and temperature of matter using appropriate instruments and units.',topic:'measuring matter',q:'How do we measure how much matter there is?',ind:['Use a scale to measure mass.','Measure volume with graduated containers.','Record measurements with their units.'],act:'measure the mass and volume of different objects with a scale and a graduated cylinder',qs:['Which instrument do you use to measure mass?','Record the volume of water in three containers.','Why is it important to write the unit of measurement?'],titles:['The scale and mass','Measuring volume','Temperature in everyday life','Measurement lab']},
+'LO 8':{t:'Identify forms of energy in everyday life and describe how they transform.',topic:'energy in everyday life',q:'Where does the energy we use every day come from?',ind:['Identify forms of energy around them.','Describe energy transformations.','Propose ways to save energy.'],act:'map the appliances at home and the energy they transform',qs:['Name three forms of energy you use in a day.','What energy transformation happens in a light bulb?','Propose a way to save energy in the classroom.'],titles:['Forms of energy','Energy transforms','Energy in my home','Saving energy']},
+'LO 14':{t:'Propose actions to care for the environment and use resources responsibly.',topic:'caring for the environment',q:'What can we do to care for the planet?',ind:['Recognize nearby environmental problems.','Explain the importance of reducing, reusing and recycling.','Design an environmental action for their community.'],act:'design a recycling campaign for the school',qs:['What do reduce, reuse and recycle mean?','Name an environmental problem in your neighborhood.','Design a poster with an action to save water.'],titles:['Nearby environmental problems','The 3 Rs','Our environmental campaign']}
+}},
+ma:{name:'Mathematics',oas:{
+'LO 1':{t:'Represent and describe numbers from 0 to 10,000 by counting, reading and writing numbers.',topic:'numbers up to 10,000',q:'How do we read and write large numbers?',ind:['Read and write numbers up to 10,000.','Represent numbers with concrete materials.','Compare and order numbers.'],act:'represent numbers with base-ten blocks and place value charts',qs:['Write the number 7,305 in words.','Order from least to greatest: 4,210, 4,012, 4,201.','Break down 6,748 by place value.'],titles:['Numbers up to 10,000','Place value','Comparing and ordering numbers']},
+'LO 3':{t:'Solve addition and subtraction problems with numbers up to 1,000 in everyday contexts.',topic:'addition and subtraction',q:'What strategy do we use to solve a problem?',ind:['Choose the right operation.','Apply calculation strategies.','Check their results.'],act:'solve shopping problems in a pretend store',qs:['You have $850 and buy a juice for $370. How much do you have left?','Make up an addition problem with numbers up to 1,000.','Explain how you check your result.'],titles:['The classroom store','Calculation strategies','Solving problems']},
+'LO 13':{t:'Identify and describe number patterns in tables involving one operation.',topic:'number patterns',q:'What rule does this pattern follow?',ind:['Identify the rule of a pattern.','Extend number patterns.','Create their own patterns.'],act:'discover patterns in a hundred chart and create sequences',qs:['Complete: 5, 12, 19, __, __.','What is the rule of the pattern 80, 72, 64?','Create a pattern that adds 6 each time.'],titles:['Discovering patterns','Patterns in tables','Creating patterns']},
+'LO 14':{t:'Solve one-step equations and inequalities involving addition and subtraction.',topic:'simple equations',q:'What number is missing to balance the scale?',ind:['Represent equations with a balance scale.','Solve one-step equations.','Check the solution.'],act:'balance scales with cubes to find the unknown number',qs:['Solve: x + 15 = 42.','Draw a balance scale that represents 30 − x = 12.','Explain how you check your answer.'],titles:['The balanced scale','One-step equations','Problems with equations']},
+'LO 16':{t:'Determine the front, side and top views of 3D shapes.',topic:'views of 3D shapes',q:'What does an object look like from different sides?',ind:['Identify front, side and top views.','Draw views of simple constructions.','Match views to their 3D shape.'],act:'build shapes with cubes and draw their views',qs:['Draw the top view of a cylinder.','Which 3D shape has a triangular front view?','Build a shape with 5 cubes and draw its side view.'],titles:['Views of an object','Build and draw','Guess the shape']},
+'LO 18':{t:'Translate, rotate and reflect 2D shapes.',topic:'rigid transformations',q:'How can we move a shape without changing it?',ind:['Translate shapes on a grid.','Reflect shapes across a line.','Rotate shapes by 90°.'],act:'move shapes on a grid and create a tessellation',qs:['Translate the triangle 3 squares to the right.','Reflect the shape across the marked line.','What changes and what stays the same when you rotate a shape?'],titles:['Translating shapes','Reflections and symmetry','Our tessellation']},
+'LO 26':{t:'Conduct surveys, analyze the data and compare it with predictions, using tables and graphs.',topic:'surveys and graphs',q:'What does our class data tell us?',ind:['Write questions for a survey.','Organize data in tables.','Build and interpret bar graphs.'],act:'survey the class and build a bar graph',qs:['Write a question to survey your class.','Organize the results in a tally chart.','Which option was chosen most? How do you know?'],titles:['Running a survey','Tally charts','Bar graphs']},
+'LO 27':{t:'Describe the likelihood of an event based on a random experiment.',topic:'probability',q:'Certain, possible or impossible?',ind:['Classify events as certain, possible or impossible.','Carry out random experiments.','Compare results with their predictions.'],act:'roll dice, flip coins and record the results',qs:['Is it possible to roll a 7 with a regular die?','Flip a coin 10 times and record the results.','Give an example of a certain event.'],titles:['Certain or impossible?','Experiments with dice','Predict and check']}
+}}};
+// Catálogo de ejemplo para 6° Básico (verificar redacción oficial en curriculumnacional.cl)
+const CAT6={
+cn:{name:'Natural Sciences',plan:[{name:'Photosynthesis and food chains',oas:['LO 1','LO 2'],est:10},{name:'Energy and its transformations',oas:['LO 8'],est:10},{name:'The Earth and soil',oas:['LO 16'],est:8}],oas:{
+'LO 1':{t:'Explain, through experimentation, that plants need water, carbon dioxide and light to make their food through photosynthesis.',topic:'photosynthesis',q:'How do plants make their food?',ind:['Identify what photosynthesis requires.','Design an experiment with plants and light.','Explain why photosynthesis matters for living things.'],act:'set up an experiment with plants with and without light and record their changes',qs:['What does a plant need to make its food?','What happened to the plant without light? Why?','Why is photosynthesis important for animals?'],titles:['How do plants feed themselves?','Experiment: light and plants','Photosynthesis and life']},
+'LO 2':{t:'Represent food chains and food webs and identify the flow of energy between producers and consumers.',topic:'food chains',q:'Who eats whom in an ecosystem?',ind:['Distinguish producers from consumers.','Build food chains and food webs.','Predict the effects of a species disappearing.'],act:'build a food web with cards of organisms from a Chilean ecosystem',qs:['Draw a food chain with four organisms.','What is a producer? Give an example.','What would happen if foxes disappeared from an ecosystem?'],titles:['Producers and consumers','Food chains','Food webs of Chile']},
+'LO 8':{t:'Explain that energy is needed for objects to change and for living things to carry out their processes, identifying its transformations.',topic:'energy and its transformations',q:'What does something need to move or change?',ind:['Identify energy sources.','Describe energy transformations.','Distinguish renewable from non-renewable energy.'],act:'research the energy sources in their district and classify them',qs:['Name two renewable energy sources.','What energy transformation happens in a solar panel?','Why is it important to save energy?'],titles:['What is energy?','Energy transformations','Renewable energy in Chile']},
+'LO 16':{t:'Describe the characteristics of the layers of the Earth and how soil forms, and propose measures to protect it.',topic:'the layers of the Earth and soil',q:'What is beneath our feet?',ind:['Describe the layers of the Earth.','Explain how soil forms.','Propose measures to protect soil.'],act:'analyze soil samples and compare their components',qs:['Name the layers of the Earth from the outside in.','How does soil form?','Propose a measure to prevent erosion.'],titles:['The layers of the Earth','How does soil form?','Let’s protect the soil']}}},
+ma:{name:'Mathematics',plan:[{name:'Ratios and percentages',oas:['LO 3','LO 4'],est:10},{name:'Fractions and decimals',oas:['LO 5'],est:9},{name:'Geometry and measurement',oas:['LO 13'],est:9},{name:'Data and probability',oas:['LO 24'],est:8}],oas:{
+'LO 3':{t:'Show understanding of ratio, representing ratios concretely, pictorially and symbolically.',topic:'ratios',q:'How do we compare two quantities?',ind:['Explain what a ratio is.','Represent ratios in different ways.','Solve problems with ratios.'],act:'compare recipe ingredients using ratios',qs:['A class has 12 girls and 18 boys. What is the ratio of girls to boys?','Represent the ratio 2:3 with a drawing.','Make up a problem that uses a ratio.'],titles:['What is a ratio?','Ratios in the kitchen','Problems with ratios']},
+'LO 4':{t:'Show understanding of percent concretely, pictorially and symbolically.',topic:'percentages',q:'What does a 25% discount mean?',ind:['Relate percentages to fractions.','Calculate simple percentages.','Solve everyday problems with percentages.'],act:'calculate discounts in a pretend sales catalog',qs:['What fraction represents 50%?','Calculate 10% of $4,500.','A product costs $8,000 and has a 25% discount. How much do you pay?'],titles:['What is a percentage?','Percentages and fractions','Sales and discounts']},
+'LO 5':{t:'Add and subtract fractions and mixed numbers in everyday problems.',topic:'adding and subtracting fractions',q:'How do we add parts of a whole?',ind:['Add and subtract fractions with unlike denominators.','Use representations to explain the calculation.','Solve problems with fractions.'],act:'share paper pizzas and add the fractions they get',qs:['Calculate 1/2 + 1/4.','Represent 2 1/3 with a drawing.','If you eat 3/8 of a pizza and your friend eats 2/8, how much is left?'],titles:['Equivalent fractions','Adding and subtracting fractions','Problems with fractions']},
+'LO 13':{t:'Calculate the area of triangles, parallelograms and trapezoids, and estimate the area of irregular shapes.',topic:'the area of plane shapes',q:'How much space does a shape take up?',ind:['Calculate areas of plane shapes.','Decompose shapes to calculate their area.','Estimate irregular areas.'],act:'measure and calculate the area of surfaces in the classroom',qs:['Calculate the area of a triangle with base 6 cm and height 4 cm.','Explain how you calculate the area of a trapezoid.','Estimate the area of your hand using a grid.'],titles:['The area of a triangle','Parallelograms and trapezoids','Areas in our classroom']},
+'LO 24':{t:'Compare the probability of different events without calculating it, and read and interpret line graphs and double bar graphs.',topic:'data and probability',q:'Which is more likely?',ind:['Compare the probability of events.','Read double bar graphs and line graphs.','Draw conclusions from data.'],act:'record the week’s temperature and build a line graph',qs:['Is it more likely to roll an even number or a 6 with a die?','Describe the trend in a line graph.','What conclusion can you draw from the class data?'],titles:['Which is more likely?','Line graphs','Interpreting data']}}}};
+CAT.cn.plan=[{name:'Living things and their environment',oas:['LO 1','LO 4'],est:8},{name:'Matter and its changes',oas:['LO 11','LO 12'],est:12},{name:'Energy in everyday life',oas:['LO 8'],est:10},{name:'Caring for the environment',oas:['LO 14'],est:6}];
+CAT.ma.plan=[{name:'Numbers and operations',oas:['LO 1','LO 3'],est:8},{name:'Patterns and algebra',oas:['LO 13','LO 14'],est:12},{name:'Geometry',oas:['LO 16','LO 18'],est:10},{name:'Data and probability',oas:['LO 26','LO 27'],est:8}];
+const LV={4:CAT,6:CAT6};const NIVELES=[1,2,3,4,5,6,7,8];
+const SN={cn:'Natural Sciences',ma:'Mathematics'};
+const SEED={
+cn:[{id:'cn1',name:'Living things and their environment',oas:['LO 1','LO 4'],est:8,from:0,to:2,done:8,made:8},{id:'cn2',name:'Matter and its changes',oas:['LO 11','LO 12'],est:12,from:2,to:5,done:3,made:5},{id:'cn3',name:'Energy in everyday life',oas:['LO 8'],est:10,from:5,to:7,done:0,made:0},{id:'cn4',name:'Caring for the environment',oas:['LO 14'],est:6,from:7,to:9,done:0,made:0}],
+ma:[{id:'ma1',name:'Numbers and operations',oas:['LO 1','LO 3'],est:8,from:0,to:2,done:8,made:8},{id:'ma2',name:'Patterns and algebra',oas:['LO 13','LO 14'],est:12,from:2,to:5,done:5,made:7},{id:'ma3',name:'Geometry',oas:['LO 16','LO 18'],est:10,from:5,to:7,done:0,made:0},{id:'ma4',name:'Data and probability',oas:['LO 26','LO 27'],est:8,from:7,to:9,done:0,made:0}]};
+const KEY='aulaflow-demo-en-v1';
+const PF0={done:false,n:'',niv:'',aut:'',barr:'',estr:'',terr:'',cult:'',inter:'',rec:[],otros:''};
+let S, uid=1;
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const id=()=>'x'+Date.now().toString(36)+(uid++);
+function iso(d){return d.toISOString().slice(0,10)}
+function fdate(s){const d=new Date(s+'T12:00');return d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'})}
+function gen(cg,unitId,oa,method,mins,ctx,title,obj){
+  const o=cg.oas[oa]; const m=method||METHODS[0],mi=Math.max(0,METHODS.indexOf(m));
+  const k=Math.max(0,o.titles.indexOf(title))%o.ind.length,ik=o.ind[k];
+  const dev={0:['Pose the question: '+o.q,'In groups, students will '+o.act+'.','Each group formulates an explanation and compares it with another group.','Group discussion and analysis of results.'],
+   1:['Introduce the project challenge about '+o.topic+'.','Teams of 4 plan and begin to '+o.act+'.','Each team shares a first draft.','Peer feedback with a short checklist.'],
+   2:['Form groups with roles: leader, note-taker, spokesperson and materials manager.','Each group works on '+o.act+'.','1-2-4 technique: individual idea, in pairs and in groups.','Spokespeople share conclusions with the class.'],
+   3:['Leveled challenge about '+o.topic+'.','Teams earn points as they '+o.act.replace(/^(\w+)/,'$1')+'.','Final round of quick questions.','Team recognition and reflection on what they learned.'],
+   4:['Short explanation with visual support about '+o.topic+'.','Targeted questions to check understanding.','Individual work: '+o.act+'.','Whole-class review of answers.']}[METHODS.indexOf(m)];
+  const t=mins==45?[10,25,10]:[15,60,15];
+  const adec=adapt(ctx);
+  return {title:title||o.q,sub:'We explore '+o.topic+' through familiar examples.',oa,ind:o.ind,method:m,mins:mins||90,t,
+   inicio:['Activate prior knowledge: '+o.q,'Lesson purpose: '+o.t.charAt(0).toLowerCase()+o.t.slice(1)],
+   desarrollo:dev,cierre:['Summarize what was learned in one key idea.','Exit ticket with 2 questions about '+o.topic+'.'],adec,
+   obj:obj||('By the end of the lesson, students '+ik.charAt(0).toLowerCase()+ik.slice(1)),
+   rec:['Worksheet','Whiteboard and markers',['Materials for the activity (everyday objects)','Chart paper for the project product','Role cards for the groups','Challenge scoreboard','Presentation with visual support'][mi]],
+   eval:['Formative: observation of student work with a checklist.','Exit ticket: 2 questions about '+o.topic+'.','Indicator assessed: '+ik]};
+}
+const short=(s,n=70)=>s.length>n?s.slice(0,n-3)+'…':s;
+function adapt(pf){if(!pf||!pf.done)return [];const a=[],r=pf.rec||[];
+  if(pf.niv&&pf.niv!==NIV[0])a.push('Activity with three difficulty levels to address the diversity of the class.');
+  if(pf.aut===AUT[0])a.push('Step-by-step instructions and teacher modeling before group work.');else if(pf.aut===AUT[1])a.push('Group monitoring and support hints during the activity.');else if(pf.aut===AUT[2])a.push('Groups organize their own records with more autonomy.');
+  if(pf.barr)a.push('Addresses the reported barriers ('+short(pf.barr)+'): short instructions and visual supports.');
+  if(pf.estr)a.push('Includes what works in your class: '+short(pf.estr)+'.');
+  const cx=[pf.inter,pf.cult,pf.terr].filter(Boolean);if(cx.length)a.push('Examples connected to: '+cx.map(x=>short(x,50)).join('; ')+'.');
+  const rr=[r.includes('Projector')?'projected visual support':'visual support on the whiteboard'];if(r.includes('Hands-on materials'))rr.push('hands-on materials');if(r.includes('Computers or tablets'))rr.push('actividad digital breve');if(r.includes('Printable materials'))rr.push('printed worksheet');a.push('Resources: '+rr.join(', ')+'.');
+  return a}
+function seed(){
+  const PFA={done:true,n:'32',niv:NIV[1],aut:AUT[1],barr:'Reading comprehension and long instructions',estr:'Experimentation and collaborative work',terr:'Concepción, Biobío. Urban area',cult:'',inter:'Sports, pets and video games',rec:['Projector','Textbooks','Printable materials'],otros:''};
+  const st={year:2026,years:[2026,2027],cur:'2026-4-cn',focus:{},name:'Paloma',units:{},classes:{},mats:[],
+    courses:[{id:'4A',year:2026,nivel:4,name:'Grade 4A',profile:PFA},{id:'4B',year:2026,nivel:4,name:'Grade 4B',profile:{...PF0,rec:[]}}],
+    asg:[{id:'4A-cn',course:'4A',subj:'cn'},{id:'4B-cn',course:'4B',subj:'cn'},{id:'4A-ma',course:'4A',subj:'ma'}]};
+  for(const s of ['cn','ma']){const g='2026-4-'+s;
+    st.units[g]=SEED[s].map(u=>({id:u.id,name:u.name,oas:u.oas,est:u.est,from:u.from,to:u.to}));st.classes[g]=[];
+    for(const u of SEED[s])for(let i=0;i<u.made;i++){
+      const oa=u.oas[i%u.oas.length],o=CAT[s].oas[oa],d=new Date(2026,3+u.from,4+i*7+(s=='ma'?1:0));
+      const title=o.titles[Math.floor(i/u.oas.length)%o.titles.length],done={};
+      if(i<u.done)done['4A-'+s]=true;
+      if(s==='cn'&&(u.id==='cn1'||(u.id==='cn2'&&i<1)))done['4B-cn']=true;
+      st.classes[g].push({id:g+'-'+u.id+'c'+i,unit:u.id,date:iso(d),done,plan:gen(CAT[s],u.id,oa,METHODS[i%METHODS.length],90,null,title)});
+    }
+  }
+  const f=x=>st.classes['2026-4-cn'].find(c=>c.id===x);
+  st.mats.push({id:'m1',asg:'4A-cn',cls:'2026-4-cn-cn2c0',type:'guia',title:'Worksheet: '+f('2026-4-cn-cn2c0').plan.title});
+  st.mats.push({id:'m2',asg:'4A-cn',cls:'2026-4-cn-cn1c7',type:'ticket',title:'Exit ticket: '+f('2026-4-cn-cn1c7').plan.title});
+  return st;
+}
+function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);if(S.focus)return}}catch(e){}S=seed()}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+const courseById=id=>S.courses.find(c=>c.id===id);
+const asgById=id=>S.asg.find(a=>a.id===id);
+const pk=a=>{const c=courseById(a.course);return c.year+'-'+c.nivel+'-'+a.subj};
+const yearCourses=()=>S.courses.filter(c=>c.year===S.year);
+const yearAsg=()=>S.asg.filter(a=>courseById(a.course).year===S.year);
+const yearGroups=()=>[...new Set(yearAsg().map(pk))];
+const gParts=(g=S.cur)=>{const [y,n,s]=g.split('-');return {year:+y,nivel:+n,subj:s}};
+const subjK=()=>gParts().subj;
+const nivel=()=>gParts().nivel;
+const gLabel=(g=S.cur)=>{const p=gParts(g);return 'Grade '+p.nivel+' · '+SN[p.subj]};
+const cname=a=>courseById(a.course).name;
+const cshort=a=>cname(a).replace('Grade ','');
+const grpAsg=(g=S.cur)=>S.asg.filter(a=>pk(a)===g).sort((a,b)=>cname(a).localeCompare(cname(b)));
+const cat=()=>(LV[nivel()]||{})[subjK()];
+const units=()=>S.units[S.cur]||(S.units[S.cur]=[]);
+const classes=()=>S.classes[S.cur]||(S.classes[S.cur]=[]);
+const focus=()=>{const L=grpAsg();return L.find(a=>a.id===S.focus[S.cur])||L[0]};
+const profOf=a=>courseById(a.course).profile;
+const isDone=(c,a)=>!!(c.done&&c.done[a.id]);
+const doneAll=c=>grpAsg().every(a=>isDone(c,a));
+const matOf=(c,a)=>S.mats.find(m=>m.cls===c.id&&m.asg===a.id);
+const uidx=u=>units().indexOf(u);
+const unitOf=id=>units().find(u=>u.id===id);
+function ustats(u,a=focus()){const cs=classes().filter(c=>c.unit===u.id);const done=a?cs.filter(c=>isDone(c,a)).length:0;const st=done>=u.est?'ok':(done||cs.length)?'dev':'pen';return {made:cs.length,done,st,pct:Math.min(100,Math.round(done/u.est*100))}}
+function tagFor(st){return st==='ok'?'<span class="tag t-ok">● Completed</span>':st==='dev'?'<span class="tag t-dev">◐ In progress</span>':'<span class="tag t-pen">› Not planned</span>'}
+function coverage(a=focus()){let tot=0,ok=0,dev=0,pen=0,cov=0;for(const u of units()){const s=ustats(u,a);const n=u.oas.length;tot+=n;cov+=n*Math.min(1,s.done/u.est);if(s.st==='ok')ok+=n;else if(s.st==='dev')dev+=n;else pen+=n}return {tot,ok,dev,pen,pct:tot?Math.round(cov/tot*100):0}}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),2800)}
+// ---------- icons
+const I={
+home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+spark:'<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+layers:'<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+book:'<path d="M3 5c3-1 6-1 9 1 3-2 6-2 9-1v14c-3-1-6-1-9 1-3-2-6-2-9-1z"/><path d="M12 6v14"/>',
+chart:'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',
+bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+cap:'<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2 9 2 12 0v-5"/>',
+check:'<path d="M5 12l5 5 9-10"/>',
+pen:'<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+doc:'<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
+target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+list:'<path d="M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+plus:'<path d="M12 5v14M5 12h14"/>',
+arrow:'<path d="M5 12h14M13 6l6 6-6 6"/>',
+copy:'<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V4H3v13h5"/>'};
+const ic=(n,s=22,c='currentColor')=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${I[n]}</svg>`;
+const robot=(w=150)=>`<svg class="robot" width="${w}" viewBox="0 0 160 130" aria-hidden="true"><circle cx="92" cy="70" r="58" fill="#d6f2e9"/><g stroke="#f5c242" stroke-width="5" stroke-linecap="round"><path d="M138 30l10-8M144 50h12M30 30l-9-8"/></g><rect x="22" y="78" width="62" height="40" rx="8" fill="#14a383"/><path d="M42 92c5-3 9-3 13 0 4-3 8-3 13 0v14c-5-3-9-3-13 0-4-3-8-3-13 0z" fill="#fff"/><rect x="74" y="78" width="56" height="44" rx="20" fill="#f2f6f9"/><line x1="102" y1="14" x2="102" y2="28" stroke="#14b08e" stroke-width="5" stroke-linecap="round"/><circle cx="102" cy="12" r="5" fill="#14b08e"/><rect x="66" y="26" width="72" height="56" rx="26" fill="#fff" stroke="#e1e8ee" stroke-width="2"/><rect x="76" y="38" width="52" height="32" rx="15" fill="#0e2438"/><path d="M87 54q5-6 10 0M107 54q5-6 10 0" stroke="#3fe0b8" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M96 62q6 4 12 0" stroke="#3fe0b8" stroke-width="3" fill="none" stroke-linecap="round"/><rect x="58" y="44" width="10" height="22" rx="5" fill="#4aa8f0"/><rect x="136" y="44" width="10" height="22" rx="5" fill="#4aa8f0"/></svg>`;
+// ---------- glosario
+const GL={oa:['LO · Learning Objective','What Chile’s National Curriculum (MINEDUC) expects students to learn in each grade and subject. Every lesson is planned around an LO.'],
+ind:['Assessment indicators','Concrete, observable signs that a student has achieved the LO. They are used to assess the lesson.'],
+unidad:['Teaching unit','A block of several weeks that groups some LOs around a topic. The school year is divided into units.'],
+met:['Teaching method','How the lesson is taught: through inquiry (IBL), with a project (PBL), in groups with roles, as a game or with teacher explanation.'],
+perfil:['Class profile','What you know about each class: learning levels, autonomy, challenges, context and resources. You complete it once per class and AulaFlow uses it to adapt each lesson’s materials to those students. It draws on teacher knowledge (Shulman), support based on autonomy (Vygotsky) and Universal Design for Learning (UDL). No personal data is stored.'],
+objc:['Lesson objective','What students will achieve in this specific lesson. It is one concrete part of the LO: the same LO is covered over several lessons.'],
+cob:['Curriculum covered','Percentage of the year’s LOs you have already covered in taught lessons.'],
+mat:['Materials','Resources to use in the lesson: worksheet, exit ticket (2 or 3 questions at the end of the lesson), presentation or assessment rubric.']};
+const hlp=k=>`<button type="button" class="hlp" data-help="${k}" aria-label="What does ${GL[k][0]}?">?</button>`;
+function showTip(b){const t=$('#tip'),k=b.dataset.help;t.innerHTML=`<b>${GL[k][0]}</b>${GL[k][1]}`;t.style.display='block';const r=b.getBoundingClientRect(),w=t.offsetWidth;t.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+scrollX-w/2+11))+'px';t.style.top=(r.bottom+scrollY+8)+'px';t._b=b}
+function hideTip(){const t=$('#tip');if(t)t.style.display='none'}
+// ---------- routing
+const ROUTES=['inicio','cursos','planificar','clases','crear','materiales','avance','about'];
+const ALIAS={plan:'planificar',unidades:'planificar',curriculo:'avance',reportes:'avance'};
+let route='inicio',sel={unit:null,filter:'todas',mfilter:'todas',mcourse:'todos'},draft=null,mt=null,mmode='ai';
+function go(r){location.hash=r}
+function renderSide(){
+  const pendAny=yearCourses().some(c=>!c.profile.done);
+  const n=(r,icon,label,num,on)=>`<a class="nav${on?' on':''}" href="#${r}">${num?`<span class="num">${num}</span>`:ic(icon)}${label}</a>`;
+  $('#side').innerHTML=`<div class="logo">${ic('book',40,'#3fe0b8')}<div><b>Aula<span>Flow</span></b><small>Teacher planning</small></div></div>
+  ${n('inicio','home','Home',0,route==='inicio')}
+  <div class="navlbl">Your workflow</div>
+  <a class="nav${route==='cursos'?' on':''}" href="#cursos"><span class="nico"><span class="num">1</span>${pendAny?'<span class="ndot" aria-label="profile to complete"></span>':''}</span><span>My classes${pendAny?'<small class="nsub">Profile to complete</small>':''}</span></a>
+  ${n('planificar','','Plan the year',2,route==='planificar')}${n('clases','','My lessons',3,route==='clases'||route==='crear')}${n('materiales','','Materials',4,route==='materiales')}
+  <div class="navlbl">Tracking</div>
+  ${n('avance','chart','My progress',0,route==='avance')}
+  ${n('about','target','About & Responsible AI',0,route==='about')}
+  <button class="reset" id="reset">Reset demo data</button>
+  <button class="logout" id="logout">Log out</button>
+  <div class="sidefoot"><span class="flag"></span><span>Aligned with Chile’s National Curriculum · MINEDUC</span></div>`;
+}
+function topbar(title,sub,crumbs){
+  const G=yearGroups();
+  return `<div class="top"><div class="grow">${crumbs?`<div class="crumbs">${crumbs}</div>`:''}<h1>${title}</h1><p>${sub}</p></div>
+  <div class="pills"><label class="pill">${ic('cal',20)}<select id="year" aria-label="School year">${S.years.map(y=>`<option value="${y}"${y===S.year?' selected':''}>Year ${y}</option>`).join('')}</select></label>
+  ${G.length?`<label class="pill">${ic('book',20)}<select id="grp" aria-label="Grade and subject">${G.map(g=>`<option value="${g}"${g===S.cur?' selected':''}>${esc(gLabel(g))} · ${grpAsg(g).length>3?grpAsg(g).length+' classes':grpAsg(g).map(cshort).join(', ')}</option>`).join('')}</select></label>`:''}</div></div>`;
+}
+function chipsCursos(cur,attr='data-focus'){const L=grpAsg();return L.length>1?`<div class="filters">${L.map(a=>`<button class="fbtn${a===cur?' on':''}" ${attr}="${a.id}">${esc(cshort(a))}</button>`).join('')}</div>`:''}
+function gantt(){
+  const now=new Date().getMonth()-2;
+  return `<div class="gantt"><div class="g-months">${MONTHS.map(m=>`<div>${m}</div>`).join('')}</div>
+  <div class="g-body" style="height:${units().length*38+14}px">${MONTHS.map((m,i)=>`<div class="g-col${i===now&&S.year===new Date().getFullYear()?' now':''}"></div>`).join('')}
+  <div class="g-bars">${units().map((u,i)=>`<div class="g-bar"><span data-unit="${u.id}" style="left:${u.from*10}%;width:${(u.to-u.from+1)*10}%;background:${COLORS[i%6]}" title="U${i+1}: ${esc(u.name)}">U${i+1}: ${esc(u.name)}</span></div>`).join('')}</div></div></div>`;
+}
+function urows(selId){
+  return units().map((u,i)=>{const s=ustats(u),L=grpAsg(),avg=L.length?Math.round(L.reduce((k,a)=>k+ustats(u,a).pct,0)/L.length):0;return `<button class="urow${u.id===selId?' act':''}" data-unit="${u.id}"><span class="uic" style="background:${TINTS[i%6]};color:${COLORS[i%6]}">U${i+1}</span><span><b>${esc(u.name)}</b><small>${MONTHS[u.from]} – ${MONTHS[u.to]} · ${s.made} of ${u.est} lessons planned</small><span class="ubar"><span class="bar"><i style="width:${avg}%;background:${COLORS[i%6]}"></i></span><span>${avg}% average progress</span></span></span><span>›</span></button>`}).join('');
+}
+function donut(a=focus()){
+  const c=coverage(a),r=54,C=2*Math.PI*r;if(!c.tot)return '<p class="cm">No units planned yet.</p>';
+  return `<div class="donut-w"><svg width="150" height="150" viewBox="0 0 150 150" role="img" aria-label="${c.pct}% of curriculum covered"><circle cx="75" cy="75" r="${r}" fill="none" stroke="#e8eef3" stroke-width="18"/><circle cx="75" cy="75" r="${r}" fill="none" stroke="var(--teal2)" stroke-width="18" stroke-linecap="round" stroke-dasharray="${C*c.pct/100} ${C}" transform="rotate(-90 75 75)" style="transition:stroke-dasharray .6s"/><text x="75" y="84" text-anchor="middle" font-size="30" font-weight="900" fill="#0f2133" font-family="Nunito">${c.pct}%</text></svg>
+  <div class="legend"><div style="font-weight:900;grid-template-columns:1fr">${esc(cname(a))} · ${c.ok+c.dev} of ${c.tot} LOs covered</div>
+  <div><i style="background:#22c55e"></i>Completed<b>${c.ok} LOs</b><span>${Math.round(c.ok/c.tot*100)}%</span></div>
+  <div><i style="background:#4aa8f0"></i>In progress<b>${c.dev} LOs</b><span>${Math.round(c.dev/c.tot*100)}%</span></div>
+  <div><i style="background:#cfd8e0"></i>Not planned<b>${c.pen} LOs</b><span>${Math.round(c.pen/c.tot*100)}%</span></div></div></div>`;
+}
+function courseBars(){return grpAsg().map((a,i)=>{const c=coverage(a),d=classes().filter(x=>isDone(x,a)).length;return `<div class="hbar"><span><b>${esc(cname(a))}</b> <span class="cm">· ${d} lessons taught</span></span><div class="bar"><i style="width:${c.pct}%;background:${COLORS[(i*2)%6]}"></i></div><em>${c.pct}%</em></div>`}).join('')}
+const STEPS=['Get to know your classes','Plan the year','Create the lesson','Prepare materials'];
+function nextStep(){
+  const L=grpAsg(),np=L.find(a=>!profOf(a).done);
+  if(np)return {step:0,title:`Complete the profile for ${esc(cname(np))}`,desc:'Tell AulaFlow what these students are like: learning levels, autonomy, context and resources. That profile is used to adapt the materials for every lesson. You only do this once per class.',btn:`<button class="btn pri big" data-profile="${np.course}">${ic('user',20)} Complete profile (4 steps)</button>`};
+  if(!units().length)return {step:1,title:`Plan the year for ${esc(gLabel())}`,desc:`One plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest how to spread the year’s LOs across units.`,btn:`<a class="btn pri big" href="#planificar">${ic('cal',20)} Plan the year</a>`};
+  const pend=classes().filter(c=>!doneAll(c)).sort((a,b)=>a.date.localeCompare(b.date))[0];
+  if(!pend){const u=units().find(u=>ustats(u).st!=='ok')||units()[0];
+    return {step:2,title:'Create your next lesson with AI',desc:`Continue with unit <b>U${uidx(u)+1}: ${esc(u.name)}</b>. The lesson will be planned for ${L.map(cshort).join(' and ')}.`,btn:`<button class="btn pri big" data-plan="${u.id}">${ic('spark',20)} Create lesson with AI</button>`}}
+  const u=unitOf(pend.unit),card=`<div class="nextcls"><span class="uic" style="background:${TINTS[uidx(u)%6]};color:${COLORS[uidx(u)%6]}">U${uidx(u)+1}</span><span style="flex:1"><b style="display:block;font-size:17px">${esc(pend.plan.title)}</b><span class="cm">${fdate(pend.date)} · <span class="chip">${pend.plan.oa}</span> ${esc(u.name)}</span></span><span class="cstl">${L.map(a=>`<span class="cst${isDone(pend,a)?' on':''}">${isDone(pend,a)?'✓ ':''}${esc(cshort(a))}</span>`).join('')}</span></div>`;
+  const nm=L.find(a=>!isDone(pend,a)&&!matOf(pend,a));
+  if(nm)return {step:3,title:`Prepare materials for ${esc(cname(nm))}`,desc:'The lesson is already planned. Generate materials adapted to each class profile.',card,btn:`<button class="btn pri big" data-mat="${pend.id}" data-aid="${nm.id}">${ic('doc',20)} Prepare materials</button><button class="btn ghost" data-view="${pend.id}">View lesson</button>`};
+  const nd=L.find(a=>!isDone(pend,a));
+  return {step:4,title:`Did you already teach this lesson in ${esc(cname(nd))}?`,desc:'Check it off when you teach it. Each class tracks its own progress, just like the class register.',card,btn:`<button class="btn pri big" data-done="${pend.id}" data-aid="${nd.id}">${ic('check',20)} Mark as taught in ${esc(cshort(nd))}</button><button class="btn ghost" data-view="${pend.id}">View lesson</button>`};
+}
+function vInicio(){
+  const n=nextStep();
+  return topbar(`Hi, ${esc(userName())}!`,`${esc(gLabel())} · ${grpAsg().map(a=>esc(cshort(a))).join(' and ')} · Here is your next step.`)+
+  `<section class="hero"><div class="grow"><div class="stepper">${STEPS.map((s,i)=>`<div class="stp${i<n.step?' done':i===n.step?' cur':''}"><i>${i<n.step?'✓':i+1}</i><span>${s}</span></div>`).join('')}</div>
+  <div class="eyebrow">Your next step</div><h2>${n.title}</h2><p>${n.desc}</p>${n.card||''}<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">${n.btn}</div></div>${robot(170)}</section>
+  <div class="grid g-dash"><section class="card"><div class="card-h"><h2>${ic('cal',26,'var(--teal)')} Your year ${S.year}</h2><a class="btn sm ghost" href="#planificar">Go to planning</a></div>${gantt()}</section>
+  <section class="card"><div class="card-h"><h2>${ic('chart',26,'var(--teal)')} Progress by class ${hlp('cob')}</h2><a class="btn sm ghost" href="#avance">View my progress</a></div>${courseBars()||'<p class="cm">No classes.</p>'}</section></div>`;
+}
+function vCursos(){
+  return topbar(`My classes ${S.year}`,'Step 1 · Tell AulaFlow what each class is like. Materials will adapt to its profile.')+(yearCourses().length?'':`<section class="pfbox" style="margin-bottom:18px">${ic('cap',22,'#a8650c')}<div><b>You don’t have any classes in ${S.year}</b><div class="cm">Add the classes you will teach this school year. Your classes from other years stay saved, and you can see them by changing the year above.</div></div></section>`)+
+  `<div class="grid ccards">${yearCourses().map(c=>{const p=c.profile,as=S.asg.filter(a=>a.course===c.id);return `<section class="card"><div class="card-h"><h2>${ic('cap',24,'var(--teal)')} ${esc(c.name)}</h2>${p.done?'<span class="tag t-ok">✓ Profile complete</span>':'<span class="tag t-warn">Profile pending</span>'}</div>
+  <p class="cm" style="margin:0 0 10px">${p.done?esc(pfSummary(p)):'Complete its profile so AulaFlow can adapt materials to these students.'}</p>
+  <h3 class="sub">Subjects</h3>${as.map(a=>`<button class="mini" data-open="${a.id}"><span style="flex:1"><b>${SN[a.subj]}</b> <span class="cm">· ${(S.classes[pk(a)]||[]).filter(x=>isDone(x,a)).length} lessons taught</span></span><span class="cm">Open ›</span></button>`).join('')}
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">${p.done?`<button class="btn sm ghost" data-profile="${c.id}">${ic('pen',16)} Edit profile</button>`:`<button class="btn pri" data-profile="${c.id}">${ic('user',18)} Complete profile (4 steps)</button>`}<button class="btn sm ghost" data-delcourse="${c.id}" style="color:#c0392b;margin-left:auto">Delete class</button></div></section>`}).join('')}
+  <button class="card addc" data-newcourse>${ic('plus',30,'var(--teal)')}<b>Add class</b><span class="cm">For example, Grade 4C</span></button></div>
+  <section class="card" style="margin-top:18px"><h2 style="font-size:18px">How is the profile used? ${hlp('perfil')}</h2><p class="cm" style="margin:6px 0 0">You plan once per grade and subject. Each class profile is used to adapt the materials for every lesson (worksheets, exit tickets, presentations and rubrics) to its students.</p></section>`;
+}
+function confirmCourse(cid){const c=courseById(cid),as=S.asg.filter(a=>a.course===cid),m=S.mats.filter(x=>as.some(a=>a.id===x.asg)).length;
+  openModal(`<h2>Delete ${esc(c.name)}?</h2><p class="cm" style="margin:8px 0 0">This will delete its class profile, its record of taught lessons and its ${m} materials. The shared plan and your other classes will not change.</p><p class="cm">This action cannot be undone.</p><div class="mfoot"><button class="btn ghost" data-close>Cancel</button><button class="btn pri" style="background:#c0392b" data-confirmcourse="${cid}">Yes, delete class</button></div>`)}
+function newCourse(){
+  openModal(`<h2>Add class</h2><form id="ncf"><div class="two"><div><label class="f" for="ny">School year</label><select class="inp" id="ny">${S.years.map(y=>`<option${y===S.year?' selected':''}>${y}</option>`).join('')}</select></div><div><label class="f" for="nv">Grade</label><select class="inp" id="nv">${NIVELES.map(n=>`<option value="${n}"${LV[n]?'':' disabled'}${n===4?' selected':''}>Grade ${n}${LV[n]?'':' (coming soon)'}</option>`).join('')}</select></div></div>
+  <label class="f" for="nl">Section</label><select class="inp" id="nl">${['A','B','C','D','E','F'].map(l=>`<option>${l}</option>`).join('')}</select>
+  <label class="f">Subjects you teach in this class</label><div class="opts">${Object.entries(SN).map(([k,v])=>`<label class="opt"><input type="checkbox" value="${k}"${k==='cn'?' checked':''}>${v}</label>`).join('')}</div>
+  <p class="cm">If you already have another class in the same grade and subject, this one will use the same plan. The prototype includes sample LOs for Grades 4 and 6.</p>
+  <div class="mfoot"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">Add class</button></div></form>`)}
+function vPlanificar(){
+  const L=grpAsg();
+  if(!units().length)return topbar('Plan the year',`Step 2 · ${esc(gLabel())} · ${S.year}`)+`<section class="card" style="text-align:center;padding:40px 20px">${robot(150)}<h2 style="justify-content:center;margin-top:10px">No plan yet for ${esc(gLabel())} ${S.year}</h2><p class="cm" style="max-width:560px;margin:8px auto 18px">There will be one plan for ${L.map(cshort).join(' and ')}. AulaFlow can suggest how to spread the year’s Learning Objectives across units; you can edit them afterwards.</p><div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap"><button class="btn pri big" data-autoplan>${ic('spark',20)} Suggest a yearly plan with AI</button><button class="btn ghost" data-newunit>${ic('plus',18)} Create unit manually</button></div></section>`;
+  const tot=units().reduce((a,u)=>a+u.est,0);
+  const u=unitOf(sel.unit)||units().find(u=>ustats(u).st==='dev')||units()[0];sel.unit=u.id;const i=uidx(u);
+  const cs=classes().filter(c=>c.unit===u.id).sort((a,b)=>a.date.localeCompare(b.date));
+  return topbar('Plan the year',`Step 2 · One plan for ${esc(gLabel())} for ${L.map(cshort).join(' and ')}.`)+
+  `<section class="card info-row" style="margin-bottom:18px"><div>${ic('cap',34,'var(--teal)')}<span><b>Classes</b>${L.map(a=>esc(cshort(a))).join(', ')}</span></div><div>${ic('book',34,'var(--teal)')}<span><b>Subject</b>${SN[subjK()]}</span></div><div>${ic('cal',34,'var(--teal)')}<span><b>School year</b>${S.year}</span></div><div>${ic('target',34,'var(--teal)')}<span><b>Estimated total</b>${tot} lessons</span></div></section>
+  <section class="card" style="margin-bottom:18px"><div class="card-h"><h2>${ic('layers',26,'var(--teal)')} Units across the year ${hlp('unidad')}</h2></div>${gantt()}</section>
+  <div class="grid g-plan"><section class="card"><div class="card-h"><h2>Units</h2><button class="btn sm pri" data-newunit>${ic('plus',18)} New unit</button></div>${urows(u.id)}</section>
+  <section class="card"><div class="card-h"><h2 style="color:${COLORS[i%6]}">U${i+1}: <span style="color:var(--ink)">${esc(u.name)}</span></h2><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="btn sm ghost" data-editunit="${u.id}">${ic('pen',16)} Edit</button><button class="btn sm ghost" data-delunit="${u.id}" style="color:#c0392b">Delete</button></div></div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;color:var(--mut);font-size:15px;margin-bottom:10px"><span>${ic('cal',16)} ${MONTHS[u.from]} – ${MONTHS[u.to]}</span><span>${cs.length} planned · ${u.est} estimadas</span></div>
+  ${L.map(a=>{const s=ustats(u,a);return `<div class="hbar" style="margin:6px 0"><span>${esc(cname(a))}</span><div class="bar"><i style="width:${s.pct}%"></i></div><em>${s.done}/${u.est}</em></div>`}).join('')}
+  <h3 class="sub" style="margin-top:14px">Learning Objectives ${hlp('oa')}</h3>
+  <div class="oalist" style="margin-bottom:16px">${u.oas.map(o=>`<div class="oa"><span class="chip">${o}</span><span style="font-size:14.5px">${esc(cat().oas[o].t)}</span><span></span></div>`).join('')}</div>
+  <h3 class="sub">Lessons in this unit <span class="cm" style="font-weight:600">· ${cs.length} of ${u.est} planned</span></h3>
+  ${cs.length?cs.map((c,k)=>`<button class="mini" data-view="${c.id}"><span class="cnum">${k+1}</span><span style="flex:1"><b>${esc(c.plan.title)}</b> <span class="cm">· ${fdate(c.date)}</span></span><span class="cstl">${L.map(a=>`<span class="cst sm${isDone(c,a)?' on':''}">${isDone(c,a)?'✓ ':''}${esc(cshort(a))}</span>`).join('')}</span></button>`).join(''):`<p class="cm">No lessons in this unit yet.</p>`}
+  <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn out" data-plan="${u.id}">${ic('spark',18)} Create lesson with AI</button><button class="btn ghost" data-manual="${u.id}">${ic('plus',18)} Add lesson manually</button></div></section></div>`;
+}
+function clsNum(c){const L=classes().filter(x=>x.unit===c.unit).sort((a,b)=>a.date.localeCompare(b.date));return L.indexOf(c)+1}
+function classRow(c){
+  const L=grpAsg();
+  return `<div class="crow${doneAll(c)?' done':''}"><div class="cchk">${L.map(a=>{const on=isDone(c,a);return `<button class="ck${on?' on':''}" data-toggle="${c.id}" data-aid="${a.id}" aria-pressed="${on}" aria-label="${on?'Unmark':'Mark'} as taught in ${esc(cname(a))}">${on?'✓ ':''}${esc(cshort(a))}</button>`}).join('')}</div>
+  <div><button class="ct linkish" data-view="${c.id}">${esc(c.plan.title)}</button><div class="cm">Lesson ${clsNum(c)} of ${unitOf(c.unit).est} · ${fdate(c.date)} · <span class="chip">${c.plan.oa}</span> ${esc(c.plan.method.replace(/ \(.*\)/,''))}</div><div class="cm">Materials: ${L.map(a=>`${esc(cshort(a))} ${matOf(c,a)?'<b style="color:var(--teal)">ready</b>':'pending'}`).join(' · ')}</div></div>
+  <div class="cact"><button class="btn sm ghost" data-editcls="${c.id}">${ic('pen',16)} Edit</button><button class="btn sm ghost" data-mat="${c.id}">${ic('doc',16)} Materials</button></div></div>`;
+}
+function vClases(){
+  const f=sel.filter,list=c=>f==='todas'||(f==='pend'?!doneAll(c):doneAll(c)),L=grpAsg();
+  return topbar('My lessons',`Step 3 · One plan for ${L.map(cshort).join(' and ')}. Mark which class you have taught each lesson in.`)+
+  `<section class="card"><div class="card-h"><h2>${ic('list',26,'var(--teal)')} ${classes().length} lessons planned</h2><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" data-manual="">${ic('plus',18)} Add lesson manually</button><a class="btn pri" href="#crear">${ic('spark',18)} Create lesson with AI</a></div></div>
+  <div class="card-h"><div class="filters">${[['todas','All'],['pend','Not yet taught'],['done','Taught in all classes']].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-filter="${k}">${l}</button>`).join('')}</div><span class="cm">Tap the class name once you have taught the lesson in it.</span></div>
+  ${units().map((u,i)=>{const all=classes().filter(c=>c.unit===u.id),cs=all.filter(list).sort((a,b)=>a.date.localeCompare(b.date));if(!cs.length&&f!=='todas')return '';return `<div class="ugroup"><div class="ughead"><h3><span class="sw" style="background:${COLORS[i%6]}"></span>U${i+1}: ${esc(u.name)} <span class="cm" style="font-weight:600">· ${all.length} of ${u.est} lessons planned</span></h3><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn sm ghost" data-manual="${u.id}">${ic('pen',16)} Manual</button><button class="btn sm out" data-plan="${u.id}">${ic('spark',16)} Add with AI</button></div></div>${cs.length?cs.map(classRow).join(''):'<p class="cm" style="margin:6px 0 14px">No lessons in this unit yet.</p>'}</div>`}).join('')||'<div class="prev-empty" style="min-height:160px">No lessons match this filter.</div>'}</section>`;
+}
+function vCrear(){
+  if(!units().length)return topbar('Create lesson with AI','First you need to plan the year.')+`<section class="card"><div class="prev-empty" style="min-height:200px"><div><p>To create lessons, first define the units for ${esc(gLabel())}.</p><a class="btn pri" href="#planificar">Go to Plan the year</a></div></div></section>`;
+  const d=draft||(draft={unit:(units().find(u=>ustats(u).st!=='ok')||units()[0]).id,oa:null,method:METHODS[0],mins:90,date:iso(new Date(Date.now()+864e5)),plan:null});
+  const u=unitOf(d.unit)||units()[0];if(!u.oas.includes(d.oa))d.oa=u.oas[0];const o=cat().oas[d.oa];
+  return topbar('Create lesson with AI',`One lesson for ${grpAsg().map(cshort).join(' and ')}. Materials are then adapted to each class.`,'<a href="#clases" style="color:inherit">My lessons</a> › <b>New lesson</b>')+
+  `<div class="grid g-crear"><section class="card"><h2>${ic('book',24,'var(--teal)')} Lesson setup</h2>
+  <label class="f" for="cu">Teaching unit ${hlp('unidad')}</label><select class="inp" id="cu">${units().map((x,i)=>`<option value="${x.id}"${x.id===u.id?' selected':''}>U${i+1}: ${esc(x.name)}</option>`).join('')}</select><p class="cm" style="margin:6px 0 0">This will be lesson ${classes().filter(c=>c.unit===u.id).length+1} of ${u.est} estimated for this unit.</p>
+  <label class="f" for="co">Learning Objective (LO) ${hlp('oa')}</label><select class="inp" id="co">${u.oas.map(x=>`<option value="${x}"${x===d.oa?' selected':''}>${x} · ${esc(cat().oas[x].t.slice(0,60))}…</option>`).join('')}</select>
+  <label class="f">Assessment indicators (${o.ind.length}) ${hlp('ind')}</label><div class="ind">${o.ind.map(t=>`<div>${esc(t)}</div>`).join('')}</div>
+  <label class="f" for="cnm">Lesson name <span class="cm" style="font-weight:600">(optional)</span></label><input class="inp" id="cnm" placeholder="If you leave it empty, the AI will suggest one" value="${esc(d.name||'')}">
+  <label class="f" for="cob">Lesson objective <span class="cm" style="font-weight:600">(optional)</span> ${hlp('objc')}</label><textarea class="inp" id="cob" rows="2" placeholder="E.g.: Identify solids, liquids and gases in classroom objects. If you leave it empty, the AI will suggest one based on the LO.">${esc(d.obj||'')}</textarea>
+  <label class="f" for="cm">Teaching method ${hlp('met')}</label><select class="inp" id="cm">${METHODS.map(m=>`<option${m===d.method?' selected':''}>${m}</option>`).join('')}</select>
+  <div class="two"><div><label class="f" for="cd">Length</label><select class="inp" id="cd"><option value="90"${d.mins==90?' selected':''}>90 min (double period)</option><option value="45"${d.mins==45?' selected':''}>45 min</option></select></div><div><label class="f" for="cf">Date</label><input class="inp" type="date" id="cf" value="${d.date}"></div></div></section>
+  <section class="card" id="prev">${prevHTML()}</section></div>`;
+}
+function adaptCompare(){
+  return `<h3 class="sub" style="margin:16px 0 8px">How materials will be adapted for each class ${hlp('perfil')}</h3><div class="cmpgrid">${grpAsg().map(a=>{const ad=adapt(profOf(a));return `<div class="cmpc${ad.length?' hi':''}"><b>${esc(cname(a))}</b>${ad.length?`<ul>${ad.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:`<p class="cm" style="margin:4px 0 0">Profile pending. <button class="linkish lk" data-profile="${a.course}">Complete profile</button></p>`}</div>`}).join('')}</div>`;
+}
+function prevHTML(){
+  const p=draft&&draft.plan;
+  const head=`<div class="card-h"><h2>${ic('doc',24,'var(--teal)')} Lesson preview</h2></div>`;
+  if(!p)return head+`<div class="prev-empty"><div>${robot(130)}<p style="font-size:17px;font-weight:800;color:var(--ink);margin:8px 0 4px">Your lesson will appear here</p><p style="margin:0 0 16px">Choose the unit, the LO and the teaching method, then click generate.</p><button class="btn pri" data-gen>${ic('spark',20)} Generate lesson with AI</button><div style="margin-top:12px"><button class="btn ghost" data-manual="${draft.unit}">${ic('pen',18)} I’d rather write it myself (no AI)</button></div></div></div>`;
+  return head+aiBadge(!!p.ai)+planHTML(p)+adaptCompare()+`<div class="mfoot"><button class="btn ghost" data-gen>${ic('spark',18)} Regenerate</button><button class="btn ghost" data-edit>${ic('pen',18)} Edit</button><button class="btn pri" data-savecls>${ic('check',18)} Save for ${grpAsg().map(cshort).join(' and ')}</button></div>`;
+}
+function planHTML(p,editable){
+  const ph=(cls,ico,name,t,items,k)=>`<div class="phase"><div class="ph ${cls}">${ico} ${name}<small>(${t} min)</small></div><ul${editable?` contenteditable="true" data-k="${k}"`:''}>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>`;
+  const ed=editable?' contenteditable="true"':'',lst=(k,a)=>`<ul class="plist"${ed} data-k="${k}">${(a&&a.length?a:['To be defined']).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`;
+  return `<div class="qbox"><h3>${esc(p.title)}</h3><p>${esc(p.sub)} · <span class="chip">${p.oa}</span> ${esc(p.method)}</p></div>
+  <div class="objbox"><b>${ic('target',18,'var(--teal)')} Lesson objective ${hlp('objc')}</b><div${ed} data-k="obj" class="objtxt">${esc(p.obj||'To be defined')}</div></div>
+  ${ph('p1',ic('spark',18,'#5b48d6'),'Opening',p.t[0],p.inicio,'inicio')}${ph('p2',ic('target',18,'var(--teal)'),'Main activity',p.t[1],p.desarrollo,'desarrollo')}${ph('p3',ic('check',18,'#c27b0e'),'Closing',p.t[2],p.cierre,'cierre')}
+  <div class="two" style="margin-top:4px"><div class="pbox"><b>${ic('book',18,'var(--teal)')} Resources</b>${lst('rec',p.rec)}</div><div class="pbox"><b>${ic('check',18,'var(--teal)')} Assessment</b>${lst('eval',p.eval)}</div></div>`;
+}
+function readPlan(root,p){root.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.tagName!=='UL'){p[k]=el.textContent.trim();return}
+  const items=[...el.querySelectorAll('li')].map(l=>l.textContent.trim()).filter(Boolean);p[k]=items.length?items:el.textContent.split('\n').map(x=>x.trim()).filter(Boolean)})}
+function vMateriales(){
+  const f=sel.mfilter,L=grpAsg(),mc=L.find(a=>a.id===sel.mcourse);
+  const ms=S.mats.filter(m=>L.some(a=>a.id===m.asg)&&(f==='todas'||m.type===f)&&(!mc||m.asg===mc.id)).slice().reverse();
+  return topbar('Materials',`Step 4 · Materials adapted to each class in ${esc(gLabel())}.`)+
+  `<section class="card"><div class="card-h"><div class="filters">${[['todas','All'],...Object.entries(MTYPES).map(([k,v])=>[k,v.n])].map(([k,l])=>`<button class="fbtn${f===k?' on':''}" data-mfilter="${k}">${l}</button>`).join('')}</div>
+  ${L.length>1?`<div class="filters"><button class="fbtn${!mc?' on':''}" data-mcourse="todos">All classes</button>${L.map(a=>`<button class="fbtn${mc===a?' on':''}" data-mcourse="${a.id}">${esc(cshort(a))}</button>`).join('')}</div>`:''}</div>
+  <p class="cm" style="margin:0 0 14px">To create materials, with AI or on your own, go to My lessons and click “Materials”. Open any material to edit it. ${hlp('mat')}</p>
+  ${ms.length?`<div class="grid mats">${ms.map(m=>{const t=MTYPES[m.type],c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);return `<div class="mat"><span style="display:flex;gap:6px;flex-wrap:wrap"><span class="mtype" style="background:${t.c};color:${t.k}">${t.n}</span><span class="mtype" style="background:#eef1f4;color:#33475b">${esc(cshort(a))}</span>${m.ai?'<span class="mtype" style="background:#e6f7f1;color:#0b7a5f">AI</span>':''}</span><span class="mt">${esc(m.title)}</span><span class="cm">${c?c.plan.oa+' · '+fdate(c.date):''}</span><span style="display:flex;gap:6px;margin-top:auto"><button class="btn sm ghost" data-openmat="${m.id}">${ic('pen',16)} Edit</button><button class="btn sm ghost" data-pdf="${m.id}">${ic('doc',16)} PDF</button><button class="btn sm ghost" data-delmat="${m.id}" style="color:#c0392b" aria-label="Delete ${esc(m.title)} for ${esc(cshort(a))}">Delete</button></span></div>`}).join('')}</div>`:'<div class="prev-empty" style="min-height:180px">No materials match this filter yet.<br>Go to <a href="#clases">My lessons</a> and click “Materials” on any lesson.</div>'}</section>`;
+}
+function matHTML(type,c,a){
+  const o=cat().oas[c.plan.oa],p=c.plan,pf=profOf(a);
+  const head=`<h3>${MTYPES[type].n}: ${esc(p.title)}</h3><div class="cm">${SN[subjK()]} · ${esc(cname(a))} · ${p.oa}</div><p style="margin:10px 0"><b>Name:</b> ______________________ <b>Date:</b> ________</p>`;
+  const ctx=pf.done&&(pf.inter||pf.cult||pf.terr)?` Think of examples from your surroundings: ${esc(short([pf.inter,pf.cult,pf.terr].filter(Boolean).join(', '),100))}.`:'';
+  const pasos=pf.done&&pf.aut===AUT[0]?'<p class="cm"><b>Step by step:</b> 1) Observe. 2) Write it down. 3) Share with your group.</p>':'';
+  const niveles=pf.done&&pf.niv&&pf.niv!==NIV[0];
+  if(type==='guia')return head+`<h4>Objective</h4><p>${esc(o.t)}</p><h4>Activity 1</h4><p>With your group, you will ${esc(o.act)}.${ctx} Write down what you observe.</p>${pasos}<div class="line"></div><div class="line"></div><h4>Activity 2: answer</h4>${o.qs.map((q,i)=>`<p><b>${i+1}.</b> ${niveles?`<span class="cm">[Level ${i+1}]</span> `:''}${esc(q)}</p><div class="line"></div><div class="line"></div>`).join('')}<h4>Extra challenge</h4><p>Explain in your own words: ${esc(o.q)}</p><div class="line"></div>`;
+  if(type==='ticket')return head+o.qs.slice(0,2).map((q,i)=>`<p><b>${i+1}.</b> ${esc(q)}</p><div class="line"></div><div class="line"></div>`).join('')+`<h4>How did I do today?</h4><p>☐ I understood it &nbsp; ☐ I have some questions &nbsp; ☐ I need help</p>`;
+  if(type==='ppt'){const sl=[['Cover',p.title+' · '+p.oa],['Opening question',o.q],['Key concepts',o.ind.join(' ')],['Activity',`Let’s ${o.act}.${ctx}`],['Closing','Key idea of the lesson and exit ticket.']];return `<h3>Presentation: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${sl.length} slides · ${p.oa}${pf.done&&!(pf.rec||[]).includes('Projector')?' · No projector: print it or use the whiteboard':''}</div>`+sl.map((s,i)=>`<div class="slide"><small>Slide ${i+1} · ${s[0]}</small><div style="font-weight:800">${esc(s[1])}</div></div>`).join('')}
+  return `<h3>Rubric: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa} · ${esc(o.t)}</div><div class="scroll"><table><thead><tr><th>Indicator</th><th>Achieved (3)</th><th>Developing (2)</th><th>Not yet achieved (1)</th></tr></thead><tbody>${o.ind.map(t=>`<tr><td><b>${esc(t)}</b></td><td>Does it correctly and independently.</td><td>Does it with some errors or with support.</td><td>Has not achieved it yet, even with support.</td></tr>`).join('')}</tbody></table></div>`;
+}
+function vAvance(){
+  const a=focus(),cs=classes(),done=cs.filter(c=>isDone(c,a)).length,c=coverage(a),mats=S.mats.filter(m=>m.asg===a.id).length;
+  return topbar('My progress',`Curriculum coverage for each class in ${esc(gLabel())}.`)+
+  `${grpAsg().length>1?`<section class="card" style="margin-bottom:18px"><div class="card-h"><h2>Comparison between classes</h2></div>${courseBars()}</section>`:''}
+  <div class="card-h"><h2 style="font-size:20px">Details for ${esc(cname(a))}</h2>${chipsCursos(a)}</div>
+  <div class="grid kpis" style="margin-bottom:18px">${[[c.pct+'%','of curriculum covered'],[done,'lessons taught'],[cs.length-done,'lessons not yet taught'],[mats,'materiales generados']].map(([x,y])=>`<div class="card kpi"><b>${x}</b><span>${y}</span></div>`).join('')}</div>
+  <div class="grid g-dash" style="margin-bottom:18px"><section class="card"><div class="card-h"><h2>Progress by unit</h2></div>${units().map((u,i)=>{const s=ustats(u,a);return `<div class="hbar"><span><b>U${i+1}</b> ${esc(u.name)}</span><div class="bar"><i style="width:${s.pct}%;background:${COLORS[i%6]}"></i></div><em>${s.done}/${u.est}</em></div>`}).join('')||'<p class="cm">No units.</p>'}</section>
+  <section class="card"><div class="card-h"><h2>Curriculum covered ${hlp('cob')}</h2></div>${donut(a)}</section></div>
+  <section class="card"><div class="card-h"><h2>This year’s Learning Objectives ${hlp('oa')}</h2></div><div class="oalist">${Object.entries(cat().oas).map(([k,o])=>{const u=units().find(u=>u.oas.includes(k));const i=u?uidx(u):-1;return `<div class="oa"><span class="chip">${k}</span><span><b style="display:block;font-size:15px">${esc(o.t)}</b><span class="cm">${u?`U${i+1}: ${esc(u.name)}`:'No unit assigned'}</span></span>${u?tagFor(ustats(u,a).st):'<span class="tag t-pen">Not assigned</span>'}</div>`}).join('')}</div><p class="note">Sample LOs for the prototype. The final version will connect to MINEDUC’s official curriculum standards.</p></section>`;
+}
+// ---------- exportar a PDF
+const PDFC={teal:[14,140,114],ink:[15,33,51],mut:[93,109,126],line:[190,200,210]};
+const pdfTxt=s=>String(s).replace(/☐/g,'[  ]').replace(/✓/g,'v').replace(/[​-‍﻿]/g,'').replace(/\s+/g,' ').trim();
+function buildPDF(paper,meta){
+  const {jsPDF}=window.jspdf;const doc=new jsPDF({unit:'mm',format:'a4'});
+  const W=210,M=18,CW=W-2*M,BOT=280;let y=M;
+  const color=c=>doc.setTextColor(...c);
+  const head=()=>{doc.setFont('helvetica','bold');doc.setFontSize(9);color(PDFC.teal);doc.text('AulaFlow',M,10);doc.setFont('helvetica','normal');color(PDFC.mut);doc.text(pdfTxt(meta),W-M,10,{align:'right'});doc.setDrawColor(...PDFC.line);doc.line(M,12.5,W-M,12.5);y=20};
+  const need=h=>{if(y+h>BOT){doc.addPage();head()}};
+  const para=(t,size=11,style='normal',c=PDFC.ink,gap=2.2,indent=0)=>{t=pdfTxt(t);if(!t)return;doc.setFont('helvetica',style);doc.setFontSize(size);color(c);
+    const L=doc.splitTextToSize(t,CW-indent),lh=size*0.42;for(const l of L){need(lh);doc.text(l,M+indent,y+lh*0.8);y+=lh}y+=gap};
+  const table=tb=>{const rows=[...tb.rows].map(r=>[...r.cells].map(c=>pdfTxt(c.textContent)));if(!rows.length)return;const n=rows[0].length,cw=CW/n;doc.setFontSize(9.5);
+    rows.forEach((r,ri)=>{doc.setFont('helvetica',ri===0?'bold':'normal');const cells=r.map(t=>doc.splitTextToSize(t,cw-4));const h=Math.max(...cells.map(c=>c.length))*4.1+4;need(h);
+      if(ri===0){doc.setFillColor(238,243,247);doc.rect(M,y,CW,h,'F')}doc.setDrawColor(...PDFC.line);
+      cells.forEach((c,ci)=>{doc.rect(M+ci*cw,y,cw,h);color(PDFC.ink);doc.text(c,M+ci*cw+2,y+5)});y+=h});y+=4};
+  const walk=el=>{for(const n of el.childNodes){
+    if(n.nodeType===3){para(n.textContent);continue}if(n.nodeType!==1)continue;
+    const tag=n.tagName,cl=n.classList;
+    if(tag==='H3'){need(12);para(n.textContent,17,'bold',PDFC.ink,1.5)}
+    else if(tag==='H4'){y+=2;need(10);para(n.textContent,12.5,'bold',PDFC.teal,1.5)}
+    else if(cl.contains('line')){need(9);y+=7;doc.setDrawColor(...PDFC.line);doc.line(M,y,W-M,y);y+=1.5}
+    else if(cl.contains('slide')){const sm=n.querySelector('small'),b=n.querySelector('div');const t1=pdfTxt(sm?sm.textContent:''),t2=doc.splitTextToSize(pdfTxt(b?b.textContent:n.textContent),CW-8);const h=t2.length*5+12;need(h+3);
+      doc.setDrawColor(...PDFC.line);doc.setFillColor(250,252,253);doc.roundedRect(M,y,CW,h,2,2,'FD');doc.setFont('helvetica','bold');doc.setFontSize(9);color(PDFC.teal);doc.text(t1,M+4,y+6);doc.setFontSize(11.5);color(PDFC.ink);doc.text(t2,M+4,y+12);y+=h+4}
+    else if(tag==='TABLE')table(n);
+    else if(cl.contains('scroll')||(tag==='DIV'&&n.querySelector('table,h4,p,.line,.slide')))walk(n);
+    else if(cl.contains('cm'))para(n.textContent,9.5,'normal',PDFC.mut,2);
+    else if(tag==='UL'||tag==='OL'){for(const li of n.children)para('•  '+li.textContent,11,'normal',PDFC.ink,1,2)}
+    else para(n.textContent);
+  }};
+  head();walk(paper);
+  const pages=doc.getNumberOfPages();for(let i=1;i<=pages;i++){doc.setPage(i);doc.setFontSize(8.5);color(PDFC.mut);doc.text(`Page ${i} of ${pages}`,W/2,290,{align:'center'})}
+  return doc.output('blob');
+}
+const slug=s=>s.replace(/°/g,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase().slice(0,70);
+async function downloadPDF(paper,m){
+  if(!window.jspdf){toast('Could not load the PDF generator. Check your internet connection.');return}
+  const a=asgById(m.asg),filename=slug(`${MTYPES[m.type].n} ${m.title.replace(/^[^:]*:\s*/,'')} ${cshort(a)}`)+'.pdf';
+  let blob;try{blob=buildPDF(paper,`${cname(a)} · ${SN[subjK()]}`)}catch(err){toast('Could not create the PDF');return}
+  let dl=null;try{dl=window.claude&&window.claude.use?await Promise.race([window.claude.use('downloads'),new Promise(r=>setTimeout(()=>r(null),3000))]):null}catch(e){dl=null}
+  if(dl){try{await dl.save({filename,data:blob});toast('PDF downloaded: '+filename)}catch(err){toast(err&&err.code==='declined'?'Download canceled':'Could not download the PDF in this view')}return}
+  const url=URL.createObjectURL(blob),ln=document.createElement('a');ln.href=url;ln.download=filename;document.body.appendChild(ln);ln.click();ln.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('PDF downloaded: '+filename);
+}
+function paperFor(m){const v=document.createElement('div');v.innerHTML=m.html||matHTML(m.type,classes().find(c=>c.id===m.cls),asgById(m.asg));return v}
+// ---------- real AI through the Vercel function /api/generate (falls back to templates)
+const AI={url:'/api/generate',ok:null,model:''};
+async function aiCheck(){if(location.protocol==='file:'||!/^https?:/.test(location.protocol)){AI.ok=false;return AI.ok}
+  try{const r=await fetch(AI.url,{cache:'no-store'});const j=await r.json();AI.ok=!!j.configured;AI.model=j.model||''}catch(e){AI.ok=false}return AI.ok}
+async function aiCall(body,ms=45000){if(AI.ok===null)await aiCheck();if(!AI.ok)throw new Error('off');
+  const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),ms);
+  try{const r=await fetch(AI.url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({lang:'en',...body}),signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok){if(j.error==='not_configured')AI.ok=false;throw new Error(j.error||'fail')}return j.result}
+  finally{clearTimeout(tm)}}
+const strs=(a,n=6)=>Array.isArray(a)?a.map(x=>String(x==null?'':x).trim()).filter(Boolean).slice(0,n):[];
+function aiBadge(on,what){return on?`<div class="aib on">${ic('spark',16)} Generated with AI (Claude)${what?' · '+what:''}. Review and edit before using it.</div>`
+  :`<div class="aib">${ic('doc',16)} Template draft${AI.ok===false?' · AI not connected in this version':' · AI unavailable right now'}. Review and edit before using it.</div>`}
+function mergeLesson(base,r,d){if(!r||typeof r!=='object')return null;const p=JSON.parse(JSON.stringify(base));
+  if(!(d.name||'').trim()&&r.title)p.title=String(r.title).slice(0,120);
+  if(r.sub)p.sub=String(r.sub).slice(0,220);
+  if(!d.obj&&r.obj)p.obj=String(r.obj).slice(0,300);
+  for(const k of ['inicio','desarrollo','cierre','rec','eval']){const v=strs(r[k],k==='desarrollo'?6:5);if(v.length)p[k]=v}
+  p.ai=true;return p}
+function matFromAI(type,r,c,a){if(!r||typeof r!=='object')return null;const p=c.plan,E=x=>esc(String(x==null?'':x));
+  const head=`<h3>${MTYPES[type].n}: ${E(r.title||p.title)}</h3><div class="cm">${SN[subjK()]} · ${esc(cname(a))} · ${p.oa}</div><p style="margin:10px 0"><b>Name:</b> ______________________ <b>Date:</b> ________</p>`;
+  const lines=n=>'<div class="line"></div>'.repeat(n);
+  if(type==='guia'){const acts=(Array.isArray(r.activities)?r.activities:[]).slice(0,3);if(!acts.length)return null;
+    return head+(r.objective?`<h4>Objective</h4><p>${E(r.objective)}</p>`:'')+acts.map((x,i)=>`<h4>${E(x.title||'Activity '+(i+1))}</h4>${x.instructions?`<p>${E(x.instructions)}</p>`:''}${strs(x.questions,4).map((q,j)=>`<p><b>${j+1}.</b> ${E(q)}</p>${lines(2)}`).join('')||lines(2)}`).join('')+(r.challenge?`<h4>Extra challenge</h4><p>${E(r.challenge)}</p>${lines(1)}`:'')}
+  if(type==='ticket'){const q=strs(r.questions,3);if(!q.length)return null;
+    return head+q.map((x,i)=>`<p><b>${i+1}.</b> ${E(x)}</p>${lines(2)}`).join('')+`<h4>How did I do today?</h4><p>☐ I understood it &nbsp; ☐ I have some questions &nbsp; ☐ I need help</p>`}
+  if(type==='ppt'){const sl=(Array.isArray(r.slides)?r.slides:[]).slice(0,8);if(!sl.length)return null;
+    return `<h3>Presentation: ${E(r.title||p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${sl.length} slides · ${p.oa}</div>`+sl.map((s,i)=>`<div class="slide"><small>Slide ${i+1} · ${E(s.label||'')}</small><div style="font-weight:800">${E(s.text||'')}</div></div>`).join('')}
+  const rows=(Array.isArray(r.rows)?r.rows:[]).slice(0,6);if(!rows.length)return null;
+  return `<h3>Rubric: ${E(r.title||p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa}</div><div class="scroll"><table><thead><tr><th>Indicator</th><th>Achieved (3)</th><th>Developing (2)</th><th>Not yet achieved (1)</th></tr></thead><tbody>${rows.map(x=>`<tr><td><b>${E(x.indicator)}</b></td><td>${E(x.l3)}</td><td>${E(x.l2)}</td><td>${E(x.l1)}</td></tr>`).join('')}</tbody></table></div>`}
+function generate(){
+  const ob=$('#cob');if(ob)draft.obj=ob.value.trim();
+  const box=$('#prev');const steps=['Reading the LO and its indicators','Applying the chosen teaching method','Writing the lesson with AI','Preparing adaptations for each class'];
+  box.innerHTML=`<div class="loading"><div class="spin"></div><b style="font-size:18px">Generating your lesson…</b><div class="steps">${steps.map(s=>`<div>${s}</div>`).join('')}</div></div>`;
+  const els=box.querySelectorAll('.steps div'),d=draft,o=cat().oas[d.oa],u=unitOf(d.unit),used=classes().filter(c=>c.plan.oa===d.oa).length;
+  const base=gen(cat(),d.unit,d.oa,d.method,d.mins,null,(d.name||'').trim()||o.titles[used%o.titles.length],d.obj);
+  let k=0,res,done=false;
+  aiCall({kind:'lesson',grade:'Grade '+nivel(),subject:SN[subjK()],unit:u.name,oaCode:d.oa,oaText:o.t,indicators:o.ind,method:d.method,mins:d.mins,title:(d.name||'').trim(),objective:d.obj,previous:classes().filter(c=>c.unit===u.id).map(c=>c.plan.title)})
+    .then(r=>{res=mergeLesson(base,r,d)}).catch(()=>{res=null}).finally(()=>{done=true});
+  const t=setInterval(()=>{if(els[k])els[k].classList.add('on');k=Math.min(k+1,steps.length);
+    if(k>=steps.length&&done){clearInterval(t);if(draft!==d)return;d.plan=res||base;if(!res&&AI.ok)toast('AI unavailable right now. A template was used instead.');if($('#prev'))$('#prev').innerHTML=prevHTML()}},480);
+}
+function matGen(type,cid,aids){
+  openModal(`<div class="loading" style="min-height:240px"><div class="spin"></div><b>Generating ${MTYPES[type].n.toLowerCase()} for ${aids.map(x=>esc(cshort(asgById(x)))).join(' and ')}…</b><span class="cm">Adapting to each class profile</span></div>`);
+  const c=classes().find(c=>c.id===cid),o=cat().oas[c.plan.oa];
+  const jobs=aids.map(x=>{const a=asgById(x);return aiCall({kind:'material',type,grade:'Grade '+nivel(),subject:SN[subjK()],className:cname(a),oaCode:c.plan.oa,oaText:o.t,indicators:o.ind,lessonTitle:c.plan.title,lessonObjective:c.plan.obj,lessonActivities:c.plan.desarrollo,profile:profOf(a)})
+    .then(r=>matFromAI(type,r,c,a)).catch(()=>null)});
+  Promise.all([Promise.all(jobs),new Promise(r=>setTimeout(r,1200))]).then(([htmls])=>{
+    const nAI=htmls.filter(Boolean).length;mt={type,cid,aids,tab:aids[0],ai:htmls.map(Boolean)};
+    if(nAI&&nAI<aids.length)toast('Some versions used a template because the AI did not respond.');else if(!nAI&&AI.ok)toast('AI unavailable right now. Templates were used instead.');
+    openModal(`<h2>${MTYPES[type].n}</h2><p class="cm" style="margin:0 0 10px">One version per class. Review and adjust before using it.</p>${aiBadge(nAI>0,nAI?'adapted to each class profile':'')}${aids.length>1?`<div class="filters" style="margin:10px 0">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
+    ${aids.map((x,i)=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${htmls[i]||matHTML(type,c,asgById(x))}</div>`).join('')}
+    <div class="mfoot"><button class="btn ghost" data-regenmat>${ic('spark',18)} Regenerate</button><button class="btn ghost" data-copy>${ic('copy',18)} Copy</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`)});
+}
+function vAbout(){
+  const st=AI.ok===null?'Checking…':AI.ok?`Connected · Claude (${esc(AI.model||'Anthropic API')})`:'Not connected · template mode';
+  const card=(t,b)=>`<section class="card ab"><h2>${t}</h2>${b}</section>`;
+  return topbar('About & Responsible AI','How AulaFlow works, the research behind it and how it uses AI.')+
+  `<div class="grid ab-grid">
+  ${card('The problem',`<p>Teachers in Chile report heavy workloads: full-time teachers declared 44.3 working hours per week, compared with 40.8 on average across the OECD (OECD, <i>Education at a Glance 2026</i>). TALIS 2024 also points to high stress and administrative load. Generating a single lesson with a general chatbot does not solve the whole planning cycle: annual plan, units, lessons, materials and coverage.</p>`)}
+  ${card('Our approach',`<p><b>Plan once, adapt for each class.</b> Teachers plan once per grade and subject. A reusable <b>class profile</b> (learning levels, autonomy, barriers, local context and resources) is used to adapt the materials of every lesson to each class, and each class tracks its own curriculum coverage.</p>`)}
+  ${card('Research foundations',`<ul class="abl">
+    <li><b>Pedagogical content knowledge</b> (Shulman, 1986, 1987): good teaching combines subject knowledge with knowledge of the learners and context. The class profile captures that knowledge, and the teacher stays the decision-maker.</li>
+    <li><b>Zone of proximal development and scaffolding</b> (Vygotsky, 1978; Wood, Bruner &amp; Ross, 1976): support should match what learners can do with help. The autonomy level in the profile sets how much step-by-step guidance the materials include.</li>
+    <li><b>Universal Design for Learning</b> (CAST): multiple means of engagement, representation and expression. Materials offer leveled questions and varied formats.</li>
+    <li><b>Culturally relevant pedagogy</b> (Ladson-Billings, 1995): connecting learning with students’ lives and communities. Local context and interests shape examples.</li>
+    <li><b>Curriculum alignment</b>: every lesson is anchored to a Learning Objective and its indicators, following Chile’s national curriculum and its emphasis on diversified teaching (Decreto 83/2015).</li></ul>`)}
+  ${card('How AI is used',`<p class="aistat ${AI.ok?'on':''}"><b>AI status:</b> ${st}</p><ol class="abl">
+    <li>The teacher chooses the unit, LO and teaching method, or writes the lesson without AI.</li>
+    <li>AulaFlow sends the LO, its indicators and the method to a secure server function, which asks Claude (Anthropic) for a lesson in a fixed structure.</li>
+    <li>For materials, the class profile is added so each version is adapted to that class.</li>
+    <li>The teacher <b>reviews and edits</b> everything before saving or printing. AI output is always labeled.</li></ol>`)}
+  ${card('Data and privacy',`<div class="two"><div class="pbox"><b>Sent to the AI</b><ul class="plist"><li>Learning Objective and indicators</li><li>Lesson plan text</li><li>General class descriptors from the profile (e.g. “mixed learning levels”, “rural coastal area”)</li></ul></div><div class="pbox"><b>Never collected or sent</b><ul class="plist"><li>Student names or identifiable data</li><li>Grades or individual records</li><li>Passwords (the login is a prototype)</li></ul></div></div><p class="cm" style="margin-top:10px">Plans and materials are stored only in the teacher’s own browser. The AI key is kept on the server and never reaches the page.</p>`)}
+  ${card('Safeguards',`<ul class="abl"><li><b>Human in the loop:</b> nothing is used without the teacher’s review; everything is editable.</li><li><b>Grounded prompts:</b> prompts are built on the server around the LO, so the app cannot be used as an open chatbot.</li><li><b>Structured output:</b> the AI must answer in a fixed format that fits the lesson template.</li><li><b>Limits:</b> usage limits per visitor and a spending limit on the API account.</li><li><b>Fallback:</b> if the AI is unavailable, AulaFlow uses transparent templates and says so.</li></ul>`)}
+  ${card('Limitations',`<ul class="abl"><li>AI can make mistakes or produce culturally inaccurate content. Teachers should verify facts and any cultural or community content.</li><li>The Learning Objectives in this prototype are sample paraphrases, not the official MINEDUC text.</li><li>The prototype has not yet been evaluated for learning outcomes or time saved.</li><li>There is no real authentication; data lives in each browser.</li></ul>`)}
+  ${card('Next steps',`<ul class="abl"><li>Connect the official curriculum documents as verified sources for the AI (retrieval-augmented generation).</li><li>Pilot with teachers and measure planning time and perceived usefulness.</li><li>Review privacy and data protection before storing data on a server.</li></ul>`)}
+  </div>`;
+}
+// ---------- modals
+function openModal(h){$('#mbox').innerHTML=h;$('#modal').classList.add('open');const f=$('#mbox').querySelector('input,select,button');f&&f.focus()}
+function closeModal(){$('#modal').classList.remove('open')}
+function viewClass(cid){const c=classes().find(c=>c.id===cid);const u=unitOf(c.unit),L=grpAsg();
+  openModal(`<div class="cm">U${uidx(u)+1}: ${esc(u.name)} · Lesson ${clsNum(c)} of ${u.est} · ${fdate(c.date)}</div><h2 style="margin-bottom:12px">Lesson plan</h2>${planHTML(c.plan)}<h3 class="sub" style="margin:14px 0 6px">LO assessment indicators</h3><div class="ind">${c.plan.ind.map(t=>`<div>${esc(t)}</div>`).join('')}</div>
+  <h3 class="sub" style="margin:16px 0 8px">Status by class</h3><div class="cmpgrid">${L.map(a=>{const on=isDone(c,a),m=matOf(c,a);return `<div class="cmpc${on?' hi':''}"><b>${esc(cname(a))}</b><div class="cm" style="margin:4px 0 8px">${on?'✓ Lesson taught':'Not yet taught'} · Materials: ${m?'ready':'pending'}</div><div style="display:flex;gap:6px;flex-wrap:wrap">${m?`<button class="btn sm ghost" data-openmat="${m.id}">View materials</button>`:`<button class="btn sm out" data-mat="${c.id}" data-aid="${a.id}">${ic('doc',16)} Materials</button>`}<button class="btn sm ${on?'ghost':'pri'}" data-toggle="${c.id}" data-aid="${a.id}">${on?'Unmark':'Mark as taught'}</button></div></div>`}).join('')}</div>
+  <div class="mfoot"><button class="btn ghost" data-delcls="${c.id}" style="color:#c0392b">Delete</button><button class="btn ghost" data-editcls="${c.id}">${ic('pen',18)} Edit plan</button><button class="btn ghost" data-close>Close</button></div>`)}
+function matPicker(cid,aid){const c=classes().find(c=>c.id===cid),L=grpAsg();
+  const pre=aid?[aid]:L.filter(a=>!isDone(c,a)).map(a=>a.id);const sel0=pre.length?pre:L.map(a=>a.id);
+  mmode='ai';openModal(`<h2>Prepare materials</h2><p class="cm" style="margin:0 0 4px">For the lesson “${esc(c.plan.title)}” · ${c.plan.oa}</p>
+  <label class="f">How do you want to create it?</label><div class="filters" id="mmodes"><button class="fbtn on" data-mmode="ai">${ic('spark',16)} Generate with AI</button><button class="fbtn" data-mmode="own">${ic('pen',16)} Create my own</button></div>
+  <label class="f">For which classes?</label><div class="chkl" id="mcur">${L.map(a=>`<label><input type="checkbox" value="${a.id}"${sel0.includes(a.id)?' checked':''}>${esc(cname(a))}${profOf(a).done?'':' <span class="cm">(profile pending)</span>'}</label>`).join('')}</div>
+  <p class="cm" style="margin:8px 0 0" id="mmhint">One version is created per class, adapted to its class profile.</p>
+  <label class="f">Type of material</label><div class="typegrid" style="margin-top:0">${Object.entries(MTYPES).map(([k,t])=>`<button class="tbtn" data-mtype="${k}" data-cls="${cid}"><b>${t.n}</b><small>${t.d}</small></button>`).join('')}</div><div class="mfoot"><button class="btn ghost" data-close>Cancel</button></div>`)}
+function matStart(type,cid,aids){const miss=aids.map(asgById).find(a=>!profOf(a).done);
+  if(miss){openWizard(()=>matStart(type,cid,aids),true,miss.course);return}matGen(type,cid,aids)}
+function openMat(mid){const m=S.mats.find(m=>m.id===mid),c=classes().find(c=>c.id===m.cls),a=asgById(m.asg);
+  openModal(`<h2>${MTYPES[m.type].n} · ${esc(cname(a))}</h2><p class="cm" style="margin:0 0 6px">${esc(m.title)}</p><p class="edhint">${ic('pen',16)} Click on any text to edit it, then save your changes.</p><div class="paper" data-paper="${a.id}" contenteditable="true">${m.html||matHTML(m.type,c,a)}</div><div class="mfoot"><button class="btn ghost" data-delmat="${m.id}" style="color:#c0392b;margin-right:auto">Delete</button><button class="btn ghost" data-regenone="${m.id}">${ic('spark',18)} Regenerate</button><button class="btn ghost" data-pdf="${m.id}">${ic('doc',18)} PDF</button><button class="btn ghost" data-close>Cancel</button><button class="btn pri" data-updmat="${m.id}">${ic('check',18)} Save changes</button></div>`)}
+function ownHTML(type,c,a){const p=c.plan,o=cat().oas[p.oa],W='<span class="cm">[Write here]</span>',L='<div class="line"></div>';
+  const head=`<h3>${MTYPES[type].n}: ${esc(p.title)}</h3><div class="cm">${SN[subjK()]} · ${esc(cname(a))} · ${p.oa}</div><p style="margin:10px 0"><b>Name:</b> ______________________ <b>Date:</b> ________</p>`;
+  if(type==='guia')return head+`<h4>Objective</h4><p>${esc(o.t)}</p><h4>Activity 1</h4><p>${W}</p><p><b>1.</b> ${W}</p>${L}${L}<p><b>2.</b> ${W}</p>${L}${L}<h4>Activity 2</h4><p>${W}</p><p><b>1.</b> ${W}</p>${L}${L}<h4>Extra challenge</h4><p>${W}</p>${L}`;
+  if(type==='ticket')return head+`<p><b>1.</b> ${W}</p>${L}${L}<p><b>2.</b> ${W}</p>${L}${L}<p><b>3.</b> ${W}</p>${L}<h4>How did I do today?</h4><p>☐ I understood it &nbsp; ☐ I have some questions &nbsp; ☐ I need help</p>`;
+  if(type==='ppt')return `<h3>Presentation: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa}</div>`+['Cover','Opening question','Key concepts','Activity','Closing'].map((t,i)=>`<div class="slide"><small>Slide ${i+1} · ${t}</small><div style="font-weight:800">${W}</div></div>`).join('');
+  return `<h3>Rubric: ${esc(p.title)}</h3><div class="cm" style="margin-bottom:12px">${esc(cname(a))} · ${p.oa} · ${esc(o.t)}</div><div class="scroll"><table><thead><tr><th>Indicator</th><th>Achieved (3)</th><th>Developing (2)</th><th>Not yet achieved (1)</th></tr></thead><tbody>${o.ind.map(t=>`<tr><td><b>${esc(t)}</b></td><td>${W}</td><td>${W}</td><td>${W}</td></tr>`).join('')}</tbody></table></div>`}
+function matOwn(type,cid,aids){const c=classes().find(c=>c.id===cid);mt={type,cid,aids,tab:aids[0],ai:aids.map(()=>false)};
+  openModal(`<h2>${MTYPES[type].n} · your own</h2><p class="cm" style="margin:0 0 6px">One editable version per class. Replace the [Write here] parts with your content.</p><div class="aib">${ic('pen',16)} Created by you · no AI used.</div>${aids.length>1?`<div class="filters" style="margin:10px 0">${aids.map(x=>`<button class="fbtn${x===mt.tab?' on':''}" data-mtab="${x}">${esc(cname(asgById(x)))}</button>`).join('')}</div>`:''}
+  ${aids.map(x=>`<div class="paper" data-paper="${x}" contenteditable="true"${x===mt.tab?'':' hidden'}>${ownHTML(type,c,asgById(x))}</div>`).join('')}
+  <div class="mfoot"><button class="btn ghost" data-close>Cancel</button><button class="btn ghost" data-pdfdraft>${ic('doc',18)} Download PDF</button><button class="btn pri" data-savemat>${ic('check',18)} Save ${aids.length>1?aids.length+' versions':'to Materials'}</button></div>`);
+  const f=document.querySelector('#mbox [data-paper]:not([hidden])');f&&f.focus()}
+function newUnit(uid){
+  const u=uid&&unitOf(uid);const used=new Set(units().filter(x=>x!==u).flatMap(x=>x.oas));
+  const from=u?u.from:8,to=u?u.to:9;
+  openModal(`<h2>${u?'Edit teaching unit':'New teaching unit'}</h2><form id="nuf" data-uid="${u?u.id:''}"><label class="f" for="nn">Unit name</label><input class="inp" id="nn" required placeholder="E.g.: Forces and motion" value="${u?esc(u.name):''}">
+  <label class="f">Learning Objectives</label><div class="chkl">${Object.keys(cat().oas).map(k=>`<label><input type="checkbox" value="${k}"${u&&u.oas.includes(k)?' checked':''}>${k}${used.has(k)?' <span class="cm">(in use)</span>':''}</label>`).join('')}</div>
+  <div class="two"><div><label class="f" for="ne">Estimated lessons</label><input class="inp" id="ne" type="number" min="1" max="40" value="${u?u.est:6}"></div><div><label class="f">Period</label><div style="display:flex;gap:8px"><select class="inp" id="nf" aria-label="From">${MONTHS.map((m,i)=>`<option value="${i}"${i===from?' selected':''}>${m}</option>`).join('')}</select><select class="inp" id="nt" aria-label="To">${MONTHS.map((m,i)=>`<option value="${i}"${i===to?' selected':''}>${m}</option>`).join('')}</select></div></div></div>
+  <div class="mfoot">${u?`<button type="button" class="btn ghost" data-delunit="${u.id}" style="color:#c0392b;margin-right:auto">Delete unit</button>`:''}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">${u?'Save changes':'Create unit'}</button></div></form>`)}
+function manualClass(uid){
+  openModal(`<h2>Add lesson manually</h2><p class="cm" style="margin:0">Write your own lesson. It will be planned for ${grpAsg().map(cshort).join(' and ')}.</p><form id="mcf">
+  <label class="f" for="mt">Lesson name</label><input class="inp" id="mt" required placeholder="E.g.: Mixtures lab">
+  <label class="f" for="mob">Lesson objective ${hlp('objc')}</label><textarea class="inp" id="mob" rows="2" placeholder="E.g.: Identify homogeneous and heterogeneous mixtures in the kitchen"></textarea>
+  <label class="f" for="mo">Unit and LO</label><select class="inp" id="mo">${units().map((u,i)=>`<optgroup label="U${i+1}: ${esc(u.name)}">${u.oas.map(o=>`<option value="${u.id}|${o}"${u.id===uid&&o===u.oas[0]?' selected':''}>${o} · ${esc(cat().oas[o].t.slice(0,55))}…</option>`).join('')}</optgroup>`).join('')}</select>
+  <div class="two"><div><label class="f" for="mf">Date</label><input class="inp" type="date" id="mf" value="${iso(new Date(Date.now()+864e5))}"></div><div><label class="f" for="mm">Length</label><select class="inp" id="mm"><option value="90">90 min (double period)</option><option value="45">45 min</option></select></div></div>
+  <label class="f" for="mme">Teaching method</label><select class="inp" id="mme">${METHODS.map(m=>`<option>${m}</option>`).join('')}</select>
+  <label class="f" for="mi">Opening <span class="cm" style="font-weight:600">(one point per line)</span></label><textarea class="inp" id="mi" rows="2" placeholder="E.g.: Question to activate prior knowledge"></textarea>
+  <label class="f" for="md">Main activity</label><textarea class="inp" id="md" rows="3" placeholder="E.g.: Group work with hands-on materials"></textarea>
+  <label class="f" for="mc">Closing</label><textarea class="inp" id="mc" rows="2" placeholder="E.g.: Exit ticket"></textarea>
+  <div class="two"><div><label class="f" for="mr">Resources</label><textarea class="inp" id="mr" rows="2" placeholder="E.g.: Cups, water, salt, sand"></textarea></div><div><label class="f" for="mev">Assessment</label><textarea class="inp" id="mev" rows="2" placeholder="E.g.: Exit ticket with 2 questions"></textarea></div></div>
+  <div class="mfoot"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">${ic('check',18)} Add lesson</button></div></form>`)}
+function editClass(cid){const c=classes().find(c=>c.id===cid),u=unitOf(c.unit),p=c.plan;
+  openModal(`<h2>Edit lesson</h2><p class="cm" style="margin:0">U${uidx(u)+1}: ${esc(u.name)} · Changes apply to ${grpAsg().map(cshort).join(' and ')}. Click any point to change the text.</p><form id="ecf" data-cls="${cid}">
+  <label class="f" for="et2">Lesson title</label><input class="inp" id="et2" required value="${esc(p.title)}">
+  <div class="two"><div><label class="f" for="ed2">Date</label><input class="inp" type="date" id="ed2" value="${c.date}"></div><div><label class="f" for="eo2">LO</label><select class="inp" id="eo2">${u.oas.map(o=>`<option${o===p.oa?' selected':''}>${o}</option>`).join('')}</select></div></div>
+  <label class="f" for="em2">Teaching method</label><select class="inp" id="em2" style="margin-bottom:14px">${METHODS.map(m=>`<option${m===p.method?' selected':''}>${m}</option>`).join('')}</select>
+  ${planHTML(p,true).replace(/<div class="qbox">[\s\S]*?<\/div>/,'')}
+  <div class="mfoot"><button type="button" class="btn ghost" data-delcls="${cid}" style="color:#c0392b;margin-right:auto">Delete lesson</button><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn pri">${ic('check',18)} Save changes</button></div></form>`)}
+function confirmDel(kind,did){
+  const isU=kind==='unit',x=isU?unitOf(did):classes().find(c=>c.id===did);
+  const n=isU?classes().filter(c=>c.unit===did).length:0;
+  openModal(`<h2>Delete ${isU?'this unit':'this lesson'}?</h2><p style="margin:8px 0 0"><b>${esc(isU?x.name:x.plan.title)}</b></p><p class="cm">${isU?`This will also delete its ${n} lessons and related materials, in all classes.`:'It will be deleted for all classes, along with its materials.'} This action cannot be undone.</p><div class="mfoot"><button class="btn ghost" data-close>Cancel</button><button class="btn pri" style="background:#c0392b" data-confirmdel="${kind}" data-id="${did}">Yes, delete</button></div>`)}
+// ---------- perfil pedagógico (asistente of 4 pasos)
+const NIV=['Fairly even','Mixed learning levels','Significant differences'];
+const AUT=['Need constant support','Need occasional support','Work independently'];
+const REC=['Projector','Hands-on materials','Computers or tablets','Internet','Textbooks','Printable materials'];
+const WZ=[{t:'Class characteristics',i:'user'},{t:'Learning needs',i:'target'},{t:'Sociocultural and local context',i:'home'},{t:'Available resources',i:'book'}];
+let wz=null;
+function openWizard(after,first,cid){cid=cid||focus().course;wz={step:0,cid,data:JSON.parse(JSON.stringify(courseById(cid).profile)),after,first};renderWizard()}
+function renderWizard(){
+  const d=wz.data,k=wz.step;
+  const radios=(name,opts)=>`<div class="opts">${opts.map(o=>`<label class="opt"><input type="radio" name="${name}" value="${esc(o)}"${d[name]===o?' checked':''}>${o}</label>`).join('')}</div>`;
+  const ta=(name,label,ph)=>`<label class="f" for="w-${name}">${label}</label><textarea class="inp" rows="2" id="w-${name}" name="${name}" placeholder="${ph}">${esc(d[name]||'')}</textarea>`;
+  const body=[
+   `<label class="f" for="w-n">How many students are in your class?</label><input class="inp" type="number" min="1" max="60" id="w-n" name="n" placeholder="E.g. 35" value="${esc(d.n||'')}">
+    <label class="f">How would you describe their learning levels?</label>${radios('niv',NIV)}
+    <label class="f">How independent are they when doing activities?</label>${radios('aut',AUT)}`,
+   ta('barr','What learning difficulties or barriers do you often see?','E.g. Reading comprehension, long instructions, vocabulary…')+ta('estr','Which strategies or activities work best with your class?','E.g. Experimentation, collaborative work, visual supports…'),
+   ta('terr','What region and district is your school in, and what is the area like?','E.g. Tirúa, Biobío. Rural and coastal area.')+ta('cult','What cultural, linguistic or community elements would be relevant to include?','E.g. Mapuche knowledge, small-scale fishing, local traditions…')+ta('inter','What interests or everyday experiences of your students could connect with learning?','E.g. Nature, sports, family activities…'),
+   `<label class="f">What resources do you usually have?</label><div class="opts">${REC.map(r=>`<label class="opt"><input type="checkbox" name="rec" value="${r}"${(d.rec||[]).includes(r)?' checked':''}>${r}</label>`).join('')}</div>${ta('otros','Otros recursos','Ej. Huerto escolar, laboratorio…')}`][k];
+  openModal(`<div class="wz" id="wz"><div class="wz-h">${ic('book',22,'var(--teal)')}<span><b>Let’s get to know your class</b>${wz.first?`Before generating, tell us about your students in ${esc(courseById(wz.cid).name)}. You complete it once per class and can edit it during the year.`:'Set up your class profile to generate materials that fit the reality of your students.'}</span></div>
+  <div class="wz-meta"><b>${esc(courseById(wz.cid).name)}</b><span>Step ${k+1} of 4</span></div><div class="wz-bar">${WZ.map((x,i)=>`<i class="${i<=k?'on':''}"></i>`).join('')}</div>
+  <h3 class="sub" style="font-size:18px;margin-top:16px">${ic(WZ[k].i,20,'var(--teal)')} ${WZ[k].t}</h3>${body}
+  <div class="mfoot" style="justify-content:space-between"><button class="btn ghost" data-wzprev${k?'':' disabled'}>Back</button>${k<3?`<button class="btn pri" data-wznext>Continue ${ic('arrow',18)}</button>`:`<button class="btn pri" data-wzsave>${ic('check',18)} Save profile</button>`}</div>
+  <p class="cm" style="margin:12px 0 0">Don’t include student names or personal data. You can skip questions.</p></div>`);
+}
+function wzRead(){const box=$('#wz');if(!box||!wz)return;const d=wz.data;
+  box.querySelectorAll('input[type=number],textarea').forEach(x=>d[x.name]=x.value.trim());
+  box.querySelectorAll('input[type=radio]:checked').forEach(x=>d[x.name]=x.value);
+  if(box.querySelector('input[name=rec]'))d.rec=[...box.querySelectorAll('input[name=rec]:checked')].map(x=>x.value)}
+function pfSummary(p){return [p.n&&p.n+' estudiantes',p.niv&&p.niv.toLowerCase(),p.aut&&p.aut.toLowerCase(),p.terr&&short(p.terr,40)].filter(Boolean).join(' · ')}
+// ---------- render
+function render(){
+  let h=location.hash.slice(1);if(ALIAS[h])h=ALIAS[h];route=ROUTES.includes(h)?h:'inicio';
+  if(!yearGroups().includes(S.cur))S.cur=yearGroups()[0]||null;
+  if(!S.cur)route='cursos';hideTip();
+  renderSide();
+  $('#main').innerHTML={inicio:vInicio,cursos:vCursos,planificar:vPlanificar,clases:vClases,crear:vCrear,materiales:vMateriales,avance:vAvance,about:vAbout}[route]();
+}
+function rerender(){const y=scrollY;render();scrollTo(0,y)}
+function toggle(cid,aid){const c=classes().find(c=>c.id===cid),a=asgById(aid);c.done=c.done||{};
+  if(c.done[aid])delete c.done[aid];else c.done[aid]=true;save();
+  if($('#modal').classList.contains('open'))closeModal();rerender();
+  const u=unitOf(c.unit),s=ustats(u,a);toast(c.done[aid]?(s.st==='ok'?`${cshort(a)} completed unit U${uidx(u)+1}: ${u.name}!`:`Lesson taught in ${cname(a)} · unit progress: ${s.pct}%`):`Lesson marked as not taught in ${cname(a)}`)}
+function openGroupFor(aid){const a=asgById(aid);S.cur=pk(a);S.focus[S.cur]=a.id;draft=null;sel.unit=null;sel.mcourse='todos'}
+document.addEventListener('click',e=>{
+  const hb=e.target.closest('[data-help]');if(hb){e.preventDefault();const tp=$('#tip');if(tp.style.display==='block'&&tp._b===hb)hideTip();else showTip(hb);return}
+  if(!e.target.closest('#tip'))hideTip();
+  const t=e.target.closest('button,[data-unit],a');if(!t)return;const d=t.dataset;
+  if(t.id==='reset'){S=seed();save();draft=null;sel.unit=null;rerender();toast('Demo data reset');return}
+  if(d.close!==undefined){closeModal();return}
+  if(d.unit){sel.unit=d.unit;if(route==='planificar')rerender();else go('planificar');return}
+  if(d.plan){draft={unit:d.plan,oa:null,method:METHODS[0],mins:90,date:iso(new Date(Date.now()+864e5)),plan:null};route==='crear'?rerender():go('crear');return}
+  if(d.done){toggle(d.done,d.aid);return}
+  if(d.toggle){toggle(d.toggle,d.aid);return}
+  if(d.focus){S.focus[S.cur]=d.focus;save();rerender();return}
+  if(d.filter){sel.filter=d.filter;rerender();return}
+  if(d.mfilter){sel.mfilter=d.mfilter;rerender();return}
+  if(d.mcourse){sel.mcourse=d.mcourse;rerender();return}
+  if(d.view){viewClass(d.view);return}
+  if(d.mat){matPicker(d.mat,d.aid);return}
+  if(d.mmode){mmode=d.mmode;document.querySelectorAll('[data-mmode]').forEach(b=>b.classList.toggle('on',b.dataset.mmode===mmode));const h=$('#mmhint');if(h)h.textContent=mmode==='own'?'You get an editable template for each class. Write your own content, no AI.':'One version is created per class, adapted to its class profile.';return}
+  if(d.mtype){const aids=[...document.querySelectorAll('#mcur input:checked')].map(x=>x.value);if(!aids.length){toast('Choose at least one class');return}if(mmode==='own'){matOwn(d.mtype,d.cls,aids);return}matStart(d.mtype,d.cls,aids);return}
+  if(d.regenmat!==undefined){matStart(mt.type,mt.cid,mt.aids);return}
+  if(d.regenone){const m=S.mats.find(x=>x.id===d.regenone);if(m)matStart(m.type,m.cls,[m.asg]);return}
+  if(d.updmat){const m=S.mats.find(x=>x.id===d.updmat),p=document.querySelector('#mbox [data-paper]');if(m&&p){m.html=p.innerHTML;m.edited=true;save();rerender()}closeModal();toast('Changes saved');return}
+  if(d.mtab){mt.tab=d.mtab;document.querySelectorAll('[data-paper]').forEach(p=>p.hidden=p.dataset.paper!==mt.tab);document.querySelectorAll('[data-mtab]').forEach(b=>b.classList.toggle('on',b.dataset.mtab===mt.tab));return}
+  if(d.savemat!==undefined){const c=classes().find(c=>c.id===mt.cid);
+    mt.aids.forEach(x=>{const html=document.querySelector(`[data-paper="${x}"]`).innerHTML;S.mats=S.mats.filter(m=>!(m.cls===c.id&&m.asg===x&&m.type===mt.type));S.mats.push({id:id(),asg:x,cls:c.id,type:mt.type,title:MTYPES[mt.type].n+': '+c.plan.title,html,ai:!!(mt.ai&&mt.ai[mt.aids.indexOf(x)])})});
+    const n=mt.aids.length;save();closeModal();rerender();toast(n>1?`${n} versions saved to Materials`:'Materials saved');return}
+  if(d.openmat){openMat(d.openmat);return}
+  if(d.pdf){const m=S.mats.find(x=>x.id===d.pdf);const live=document.querySelector('#mbox [data-paper]');downloadPDF($('#modal').classList.contains('open')&&live?live:paperFor(m),m);return}
+  if(d.pdfdraft!==undefined){const c=classes().find(c=>c.id===mt.cid),p=[...document.querySelectorAll('[data-paper]')].find(x=>!x.hidden);downloadPDF(p,{asg:p.dataset.paper,type:mt.type,title:MTYPES[mt.type].n+': '+c.plan.title});return}
+  if(d.delmat){const m=S.mats.find(x=>x.id===d.delmat),a=asgById(m.asg);openModal(`<h2>Delete these materials?</h2><p style="margin:8px 0 0"><b>${esc(m.title)}</b></p><p class="cm">Version for ${esc(cname(a))}. Versions for other classes and the lesson plan will not change. You can generate it again from the lesson at any time.</p><div class="mfoot"><button class="btn ghost" data-close>Cancel</button><button class="btn pri" style="background:#c0392b" data-confirmmat="${m.id}">Yes, delete</button></div>`);return}
+  if(d.confirmmat){S.mats=S.mats.filter(m=>m.id!==d.confirmmat);save();closeModal();rerender();toast('Materials deleted');return}
+  if(d.copy!==undefined){const p=[...document.querySelectorAll('[data-paper]')].find(x=>!x.hidden);const txt=p?p.innerText:'';navigator.clipboard.writeText(txt).then(()=>toast('Text copied'),()=>toast('Could not copy; select the text manually'));return}
+  if(d.newunit!==undefined){newUnit();return}
+  if(d.manual!==undefined){if(!units().length){toast('First create a unit in Plan the year');return}manualClass(d.manual||sel.unit||units()[0].id);return}
+  if(d.editunit){newUnit(d.editunit);return}
+  if(d.editcls){editClass(d.editcls);return}
+  if(d.delunit){confirmDel('unit',d.delunit);return}
+  if(d.delcls){confirmDel('cls',d.delcls);return}
+  if(d.confirmdel){const k=d.confirmdel,x=d.id;let msg;
+    if(k==='unit'){const u=unitOf(x);msg='Unit deleted: '+u.name;const gone=new Set(classes().filter(c=>c.unit===x).map(c=>c.id));S.classes[S.cur]=classes().filter(c=>c.unit!==x);S.units[S.cur]=units().filter(u=>u.id!==x);S.mats=S.mats.filter(m=>!gone.has(m.cls));if(sel.unit===x)sel.unit=null;if(draft&&draft.unit===x)draft=null}
+    else{const c=classes().find(c=>c.id===x);msg='Lesson deleted: '+c.plan.title;S.classes[S.cur]=classes().filter(c=>c.id!==x);S.mats=S.mats.filter(m=>m.cls!==x)}
+    save();closeModal();rerender();toast(msg);return}
+  if(d.gen!==undefined){generate();return}
+  if(d.profile!==undefined){openWizard(null,false,d.profile||focus().course);return}
+  if(d.open){openGroupFor(d.open);save();closeModal();route==='inicio'?rerender():go('inicio');toast('Now working on '+gLabel()+' · '+cshort(asgById(d.open)));return}
+  if(d.newcourse!==undefined){newCourse();return}
+  if(d.autoplan!==undefined){openModal(`<div class="loading" style="min-height:220px"><div class="spin"></div><b>Spreading the year’s LOs…</b><span class="cm">${esc(gLabel())} · March to December</span></div>`);setTimeout(()=>{const P=cat().plan,n=P.length;S.units[S.cur]=P.map((u,i)=>({id:id(),name:u.name,oas:u.oas.slice(),est:u.est,from:Math.round(i*10/n),to:Math.round((i+1)*10/n)-1}));save();closeModal();rerender();toast('Suggested plan ready. You can edit each unit.')},1500);return}
+  if(d.delcourse){if(S.courses.length<2){toast('At least one class must remain');return}confirmCourse(d.delcourse);return}
+  if(d.confirmcourse){const cid=d.confirmcourse,c=courseById(cid),gone=S.asg.filter(a=>a.course===cid);
+    gone.forEach(a=>(S.classes[pk(a)]||[]).forEach(x=>{if(x.done)delete x.done[a.id]}));
+    S.mats=S.mats.filter(m=>!gone.some(a=>a.id===m.asg));S.asg=S.asg.filter(a=>a.course!==cid);S.courses=S.courses.filter(x=>x.id!==cid);
+    if(!yearGroups().includes(S.cur)){S.cur=yearGroups()[0]||null;draft=null;sel.unit=null}save();closeModal();rerender();toast('Class deleted: '+c.name);return}
+  if(d.wznext!==undefined){wzRead();wz.step++;renderWizard();return}
+  if(d.wzprev!==undefined){wzRead();wz.step--;renderWizard();return}
+  if(d.wzsave!==undefined){wzRead();const wc=courseById(wz.cid);wc.profile={...wz.data,done:true};const af=wz.after;wz=null;save();closeModal();rerender();toast('Profile for '+wc.name+' guardado');if(af)af();return}
+  if(d.edit!==undefined){const p=draft.plan;$('#prev').innerHTML=`<div class="card-h"><h2>${ic('pen',24,'var(--teal)')} Editing the lesson</h2></div><label class="f" for="et">Title</label><input class="inp" id="et" value="${esc(p.title)}" style="margin-bottom:12px">${planHTML(p,true).replace(/<div class="qbox">[\s\S]*?<\/div>/,'')}<div class="mfoot"><button class="btn pri" data-endedit>${ic('check',18)} Done</button></div>`;return}
+  if(d.endedit!==undefined){const p=draft.plan;p.title=$('#et').value||p.title;readPlan(document.querySelector('#prev'),p);$('#prev').innerHTML=prevHTML();toast('Changes applied');return}
+  if(d.savecls!==undefined){const c={id:id(),unit:draft.unit,date:draft.date||iso(new Date()),done:{},plan:draft.plan};classes().push(c);save();const u=unitOf(c.unit);sel.unit=u.id;draft=null;sel.filter='todas';go('clases');toast(`Lesson saved for ${grpAsg().map(cshort).join(' and ')} in U${uidx(u)+1}`);return}
+});
+document.addEventListener('change',e=>{
+  const t=e.target;
+  if(t.id==='year'){S.year=+t.value;S.cur=yearGroups()[0]||null;draft=null;sel.unit=null;save();if(!S.cur&&route!=='cursos')go('cursos');else rerender();toast('School year '+S.year);return}
+  if(t.id==='grp'){S.cur=t.value;draft=null;sel.unit=null;sel.mcourse='todos';save();rerender();toast('Now working on '+gLabel());return}
+  if(!draft)return;
+  if(t.id==='cu'){draft.unit=t.value;draft.oa=null;draft.plan=null;rerender()}
+  if(t.id==='co'){draft.oa=t.value;draft.plan=null;rerender()}
+  if(t.id==='cm'){draft.method=t.value;if(draft.plan){draft.plan=null;rerender()}}
+  if(t.id==='cd'){draft.mins=+t.value;if(draft.plan){draft.plan=null;rerender()}}
+  if(t.id==='cf')draft.date=t.value;
+  if(t.id==='cob')draft.obj=t.value.trim();
+  if(t.id==='cnm'){draft.name=t.value;if(draft.plan&&t.value.trim()){draft.plan.title=t.value.trim();$('#prev').innerHTML=prevHTML()}}
+});
+document.addEventListener('submit',e=>{
+  e.preventDefault();
+  if(e.target.id==='nuf'){const oas=[...e.target.querySelectorAll('input[type=checkbox]:checked')].map(x=>x.value);if(!oas.length){toast('Select at least one LO');return}
+    let f=+$('#nf').value,t=+$('#nt').value;if(t<f)[f,t]=[t,f];
+    const vals={name:$('#nn').value.trim(),oas,est:Math.max(1,+$('#ne').value||1),from:f,to:t};const eu=e.target.dataset.uid&&unitOf(e.target.dataset.uid);
+    if(eu){Object.assign(eu,vals);save();closeModal();rerender();toast('Unit updated');return}
+    const u={id:id(),...vals};units().push(u);save();closeModal();sel.unit=u.id;go('planificar');rerender();toast('Unit created: '+u.name)}
+  if(e.target.id==='ncf'){const L=$('#nl').value,subs=[...e.target.querySelectorAll('input:checked')].map(x=>x.value);if(!subs.length){toast('Choose at least one subject');return}
+    const yr=+$('#ny').value,nv=+$('#nv').value,cid=yr+'-'+nv+L,name='Grade '+nv+L;if(S.courses.some(c=>c.year===yr&&c.name===name)){toast(name+' already exists in '+yr);return}
+    const c={id:cid,year:yr,nivel:nv,name,profile:{...PF0,rec:[]}};S.courses.push(c);subs.forEach(k=>S.asg.push({id:cid+'-'+k,course:cid,subj:k}));
+    S.year=yr;openGroupFor(cid+'-'+subs[0]);const shared=grpAsg().length>1;save();closeModal();rerender();toast(`Class added: ${name}.${shared?' It will use the existing plan for '+gLabel()+'.':''} Complete its profile.`);return}
+  if(e.target.id==='mcf'){const [uid,oa]=$('#mo').value.split('|'),lines=id=>$(id).value.split('\n').map(x=>x.trim().replace(/^[-•]\s*/,'')).filter(Boolean),mins=+$('#mm').value;
+    const plan={title:$('#mt').value.trim(),sub:'Lesson planned by the teacher.',oa,ind:cat().oas[oa].ind,method:$('#mme').value,mins,t:mins==45?[10,25,10]:[15,60,15],inicio:lines('#mi'),desarrollo:lines('#md'),cierre:lines('#mc'),obj:$('#mob').value.trim(),rec:lines('#mr'),eval:lines('#mev'),adec:[]};
+    ['inicio','desarrollo','cierre','rec','eval'].forEach(k=>{if(!plan[k].length)plan[k]=['To be defined']});
+    const c={id:id(),unit:uid,date:$('#mf').value||iso(new Date()),done:{},plan};classes().push(c);sel.unit=uid;save();closeModal();rerender();const u=unitOf(uid);toast(`Lesson added to U${uidx(u)+1}: ${u.name}`);return}
+  if(e.target.id==='ecf'){const c=classes().find(c=>c.id===e.target.dataset.cls),p=c.plan;
+    p.title=$('#et2').value.trim()||p.title;c.date=$('#ed2').value||c.date;
+    const oa=$('#eo2').value;if(oa!==p.oa){p.oa=oa;p.ind=cat().oas[oa].ind}
+    p.method=$('#em2').value;
+    readPlan(e.target,p);
+    save();closeModal();rerender();toast('Lesson updated for all classes')}
+});
+$('#modal').addEventListener('click',e=>{if(e.target.id==='modal')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+addEventListener('hashchange',()=>{render();scrollTo(0,0)});
+// ---------- login (prototype: no real authentication)
+const AUTH='aulaflow-en-auth',UKEY='aulaflow-en-user';let signup=false;
+const GENERIC=/^(teacher|profesor|profesora|profe|docente|contacto|contact|info|admin|hola|hello|mail|correo|user|usuario|test|demo|school|colegio|escuela)$/i;
+function nameFromEmail(em){const loc=(em||'').split('@')[0];const tok=loc.split(/[._\-+]+/).map(t=>t.replace(/[0-9]+/g,'')).filter(t=>t.length>1&&!GENERIC.test(t));
+  if(!tok.length)return 'Teacher';const t=tok[0];return t.charAt(0).toUpperCase()+t.slice(1).toLowerCase()}
+function userName(){try{return localStorage.getItem(UKEY)||window._uname||S.name}catch(e){return window._uname||S.name}}
+function setUser(n){window._uname=n;try{n?localStorage.setItem(UKEY,n):localStorage.removeItem(UKEY)}catch(e){}}
+const authed=()=>{try{return localStorage.getItem(AUTH)==='1'}catch(e){return !!window._auth}};
+function setAuth(v){try{v?localStorage.setItem(AUTH,'1'):localStorage.removeItem(AUTH)}catch(e){}window._auth=v}
+function showLogin(){const L=$('#login');L.hidden=false;document.querySelector('.app').hidden=true;$('#lgPass').value='';$('#lgErr').textContent='';setTimeout(()=>$('#lgEmail').focus(),50)}
+function enterApp(name){setAuth(true);const first=(name||'Teacher').trim().split(/\s+/)[0];setUser(first);$('#login').hidden=true;document.querySelector('.app').hidden=false;go('inicio');render();toast(`Welcome, ${first}!`)}
+function setMode(up){signup=up;$('#lgNameRow').hidden=!up;$('#lgSubmit').textContent=up?'Create account':'Log in';$('#lgSwitchTxt').textContent=up?'Already have an account?':'Don’t have an account?';$('#lgSwitch').textContent=up?'Log in':'Sign up';$('#lgForgot').parentElement.hidden=up;$('#lgPass').autocomplete=up?'new-password':'current-password';$('#lgErr').textContent=''}
+$('#lgEye').addEventListener('click',()=>{const p=$('#lgPass'),on=p.type==='password';p.type=on?'text':'password';$('#lgEye').setAttribute('aria-pressed',on);$('#lgEye').setAttribute('aria-label',on?'Hide password':'Show password')});
+$('#lgSwitch').addEventListener('click',()=>setMode(!signup));
+$('#lgForgot').addEventListener('click',()=>{$('#lgErr').style.color='#14a383';$('#lgErr').textContent='Password recovery will be available in the full version.'});
+$('#lgGoogle').addEventListener('click',()=>{const b=$('#lgGoogle');b.disabled=true;b.lastChild.textContent='Connecting…';setTimeout(()=>{b.disabled=false;b.lastChild.textContent='Continue with Google';enterApp(signup&&$('#lgName').value.trim()?$('#lgName').value.trim():nameFromEmail($('#lgEmail').value.trim()))},800)});
+$('#lgForm').addEventListener('submit',e=>{e.preventDefault();e.stopPropagation();const em=$('#lgEmail').value.trim(),pw=$('#lgPass').value,nm=$('#lgName').value.trim(),er=$('#lgErr');er.style.color='';
+  if(signup&&!nm){er.textContent='Please enter your name.';$('#lgName').focus();return}
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)){er.textContent='Please enter a valid email address.';$('#lgEmail').focus();return}
+  if(pw.length<(signup?6:1)){er.textContent=signup?'Use at least 6 characters for your password.':'Please enter your password.';$('#lgPass').focus();return}
+  const b=$('#lgSubmit');b.disabled=true;b.textContent=signup?'Creating account…':'Logging in…';
+  setTimeout(()=>{b.disabled=false;setMode(signup);$('#lgPass').value='';enterApp(signup?nm:nameFromEmail(em))},700)});
+document.addEventListener('click',e=>{if(e.target.closest('#logout')){setAuth(false);setUser('');showLogin()}});
+load();render();aiCheck().then(()=>{if(route==='about'||route==='crear')rerender()});if(!authed())showLogin();
+}
+</script>
+</body>
+</html>

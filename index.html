@@ -921,7 +921,9 @@ document.addEventListener('submit',e=>{
     const u={id:id(),...vals};units().push(u);save();closeModal();sel.unit=u.id;go('planificar');rerender();toast('Unit created: '+u.name)}
   if(e.target.id==='ncf'){const L=$('#nl').value,subs=[...e.target.querySelectorAll('input:checked')].map(x=>x.value);if(!subs.length){toast('Choose at least one subject');return}
     const yr=+$('#ny').value,nv=+$('#nv').value,cid=yr+'-'+nv+L,name='Grade '+nv+L;if(S.courses.some(c=>c.year===yr&&c.name===name)){toast(name+' already exists in '+yr);return}
-    const c={id:cid,year:yr,nivel:nv,name,profile:{...PF0,rec:[]}};S.courses.push(c);subs.forEach(k=>S.asg.push({id:cid+'-'+k,course:cid,subj:k}));
+    const c={id:cid,year:yr,nivel:nv,name,profile:{...PF0,rec:[]}};
+    subs.forEach(k=>{const key=yr+'-'+nv+'-'+k;if(!S.asg.some(x=>pk(x)===key)){delete S.units[key];delete S.classes[key];delete S.focus[key]}});
+    S.courses.push(c);subs.forEach(k=>S.asg.push({id:cid+'-'+k,course:cid,subj:k}));
     S.year=yr;openGroupFor(cid+'-'+subs[0]);const shared=grpAsg().length>1;save();closeModal();rerender();toast(`Class added: ${name}.${shared?' It will use the existing plan for '+gLabel()+'.':''} Complete its profile.`);return}
   if(e.target.id==='mcf'){const [uid,oa]=$('#mo').value.split('|'),lines=id=>$(id).value.split('\n').map(x=>x.trim().replace(/^[-•]\s*/,'')).filter(Boolean),mins=+$('#mm').value;
     const plan={title:$('#mt').value.trim(),sub:'Lesson planned by the teacher.',oa,ind:cat().oas[oa].ind,method:$('#mme').value,mins,t:mins==45?[10,25,10]:[15,60,15],inicio:lines('#mi'),desarrollo:lines('#md'),cierre:lines('#mc'),obj:$('#mob').value.trim(),rec:lines('#mr'),eval:lines('#mev'),adec:[]};
